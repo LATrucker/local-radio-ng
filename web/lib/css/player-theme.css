@@ -1,0 +1,116 @@
+/* Local Radio player styling layered over the bundled Bootstrap distribution. */
+:root {
+    --radio-navy: #202132;
+    --radio-navy-hover: #191a28;
+    --radio-nav-link: #9198be;
+    --radio-green: #39b54a;
+    --radio-green-hover: #2c9445;
+    --radio-border: #dfd7ca;
+}
+
+body {
+    color: var(--radio-navy);
+    font-family: "Titillium Web", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+a, .btn-link, .text-primary {
+    color: var(--radio-green);
+}
+
+a:hover, a:focus, .btn-link:hover, .btn-link:focus {
+    color: var(--radio-green-hover);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 400;
+}
+
+.navbar {
+    min-height: 60px;
+}
+
+.navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 60px;
+    padding: 0 15px;
+}
+
+.navbar-default, .navbar-default .navbar-collapse, .navbar-default .navbar-form {
+    background-color: var(--radio-navy);
+    border-color: var(--radio-navy);
+}
+
+.navbar-default .navbar-brand, .navbar-default .navbar-brand:hover, .navbar-default .navbar-brand:focus {
+    color: #fff;
+}
+
+.navbar-default .navbar-nav > li > a {
+    color: var(--radio-nav-link);
+}
+
+.navbar-default .navbar-nav > li > a:hover, .navbar-default .navbar-nav > li > a:focus {
+    color: #fff;
+}
+
+.navbar-default .navbar-nav > .active > a, .navbar-default .navbar-nav > .open > a,
+.navbar-default .navbar-nav > .active > a:hover, .navbar-default .navbar-nav > .open > a:hover,
+.navbar-default .navbar-nav > .active > a:focus, .navbar-default .navbar-nav > .open > a:focus {
+    color: #fff;
+    background-color: var(--radio-navy-hover);
+}
+
+.navbar-default .navbar-toggle {
+    margin-block: 13px;
+    border-color: transparent;
+    border-radius: 2px;
+}
+
+.navbar-default .navbar-toggle:hover, .navbar-default .navbar-toggle:focus {
+    background-color: var(--radio-navy-hover);
+}
+
+.navbar-default .navbar-toggle .icon-bar {
+    background-color: var(--radio-nav-link);
+}
+
+@media (min-width: 768px) {
+    .navbar-nav > li > a {
+        padding-block: 20px;
+    }
+}
+
+.btn, .thumbnail, .dropdown-menu, .form-control {
+    border-radius: 2px;
+}
+
+.btn-primary, .label-primary {
+    background-color: var(--radio-green);
+    border-color: transparent;
+}
+
+.btn-primary:not(:disabled):hover, .btn-primary:focus, .btn-primary:active,
+.btn-primary:active:hover, .btn-primary:active:focus, .btn-primary.active,
+.open > .dropdown-toggle.btn-primary {
+    background-color: var(--radio-green-hover);
+    border-color: transparent;
+}
+
+.btn-default {
+    color: #fff;
+    background-color: var(--radio-navy);
+    border-color: transparent;
+}
+
+.btn-default:hover, .btn-default:focus, .btn-default:active,
+.btn-default:active:hover, .btn-default:active:focus, .btn-default.active,
+.open > .dropdown-toggle.btn-default {
+    color: #fff;
+    background-color: var(--radio-navy-hover);
+    border-color: transparent;
+}
+
+.thumbnail, .dropdown-menu, .form-control {
+    border-color: var(--radio-border);
+}

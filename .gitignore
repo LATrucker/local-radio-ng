@@ -1,0 +1,15 @@
+dist/
+**/bin/
+**/obj/
+server/packages/
+!plugins/bin/
+!plugins/bin/**
+
+.vs/
+*.user
+/installer/
+/*.cmd
+/*.bat
+/*.exe
+/*.zip
+/web/lib/map/*.pmtiles

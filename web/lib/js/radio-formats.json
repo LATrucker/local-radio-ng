@@ -1,0 +1,814 @@
+{
+    "schemaVersion": 1,
+    "catalogVersion": "1.14.0",
+    "defaultLocale": "en",
+    "description": "Current radio format IDs and labels used by the online ATS and ETS2 station catalogues.",
+    "rules": {
+        "format": "Use [category_id, genre_id] when the programme is confirmed, otherwise [category_id]. Unclassified stations omit format entirely.",
+        "classification": "Classify by actual on-air programme, not name, slogan, logo, presumed politics or market. Do not guess between narrow genres."
+    },
+    "games": {
+        "ats": {
+            "label": "American Truck Simulator",
+            "shortLabel": "ATS",
+            "description": "ATS uses the shared catalogue for format labels and category and genre filters.",
+            "categoryIds": [
+                "pop",
+                "rock",
+                "country",
+                "urban",
+                "dance_electronic",
+                "jazz",
+                "easy_listening",
+                "folk",
+                "latin",
+                "multicultural",
+                "religious",
+                "classical",
+                "seasonal",
+                "miscellaneous",
+                "talk",
+                "public_radio",
+                "community_radio"
+            ],
+            "usesSharedCatalog": true,
+            "allowSharedCategoriesInEditor": true,
+            "formatDisplay": true,
+            "genreFilters": true,
+            "individualStationExclusions": true
+        },
+        "ets2": {
+            "label": "Euro Truck Simulator 2",
+            "shortLabel": "ETS2",
+            "description": "ETS2 displays supplied format labels and supports individual station exclusions.",
+            "categoryIds": [],
+            "usesSharedCatalog": true,
+            "allowSharedCategoriesInEditor": true,
+            "formatDisplay": true,
+            "genreFilters": false,
+            "individualStationExclusions": true
+        }
+    },
+    "categories": [
+        {
+            "id": "pop",
+            "label": "Pop",
+            "label_de": "Pop",
+            "genres": [
+                "ac",
+                "soft_ac",
+                "hot_ac",
+                "rhythmic_ac",
+                "chr",
+                "rhythmic_chr",
+                "adult_hits",
+                "classic_hits",
+                "oldies"
+            ],
+            "description": "Pop: CHR is current hits, Hot AC current-leaning adult pop, AC mainstream adult pop, Soft AC distinctly mellow adult pop, and Rhythmic AC adult rhythmic/R&B pop. Classic Hits and Oldies differ by typical eras; actual playlists decide."
+        },
+        {
+            "id": "rock",
+            "label": "Rock",
+            "label_de": "Rock",
+            "genres": [
+                "mainstream_rock",
+                "active_rock",
+                "alternative_rock",
+                "classic_alternative",
+                "classic_rock",
+                "aaa",
+                "soft_rock"
+            ],
+            "description": "Mainstream Rock is broad current/heritage rock; Active Rock prioritizes heavier newer rock; Alternative plays modern/alternative material, Classic Alternative its mostly older catalog; Classic Rock is mainstream heritage rock. AAA and Soft Rock remain separate."
+        },
+        {
+            "id": "country",
+            "label": "Country",
+            "label_de": "Country",
+            "genres": [
+                "new_country",
+                "country_mix",
+                "classic_country",
+                "red_dirt"
+            ],
+            "description": "Four normal formats: New Country, Country Mix, Classic Country and Red Dirt. Generic Country is also valid."
+        },
+        {
+            "id": "urban",
+            "label": "Urban",
+            "label_de": "Urban",
+            "genres": [
+                "urban_contemporary",
+                "urban_ac",
+                "rhythmic_oldies",
+                "classic_hip_hop"
+            ],
+            "description": "Urban Contemporary is newer hip-hop/R&B; Urban AC targets adults with R&B/soul and limited rap; Urban Oldies emphasizes older R&B/soul; Classic Hip-Hop is primarily older rap; Contemporary R&B focuses new R&B."
+        },
+        {
+            "id": "dance_electronic",
+            "label": "Dance / Electronic",
+            "label_de": "Dance / Electronic",
+            "genres": [
+                "dance"
+            ],
+            "description": "Dance and electronic music: use Dance only when it is the actual primary format, not merely the audience."
+        },
+        {
+            "id": "jazz",
+            "label": "Jazz",
+            "label_de": "Jazz",
+            "genres": [
+                "blues",
+                "smooth_jazz"
+            ],
+            "description": "Jazz and related Blues or Smooth Jazz. Ordinary Jazz is represented by the category alone."
+        },
+        {
+            "id": "easy_listening",
+            "label": "Easy Listening",
+            "label_de": "Easy Listening",
+            "genres": [
+                "adult_standards"
+            ],
+            "description": "Adult standards, established light music and easy listening."
+        },
+        {
+            "id": "folk",
+            "label": "Folk",
+            "label_de": "Folk",
+            "genres": [
+                "bluegrass",
+                "americana"
+            ],
+            "description": "Folk and American roots, including Bluegrass and Americana; Country remains a separate radio family."
+        },
+        {
+            "id": "latin",
+            "label": "Latin",
+            "label_de": "Latin",
+            "genres": [
+                "regional_mexican",
+                "tejano",
+                "tropical",
+                "urbano",
+                "rock_en_espanol",
+                "romantica",
+                "latin_pop",
+                "spanish_chr",
+                "spanish_oldies",
+                "spanish_adult_hits"
+            ],
+            "description": "Spanish and Latin music programmes, from Regional Mexican to Latin Pop and Spanish-language hits."
+        },
+        {
+            "id": "multicultural",
+            "label": "Multicultural",
+            "label_de": "Multikulturell",
+            "genres": [
+                "world_music",
+                "reggae",
+                "desi",
+                "j_pop",
+                "k_pop",
+                "native",
+                "polka",
+                "ethnic_international"
+            ],
+            "description": "Indigenous, ethnic, international and distinct language/community-focused music."
+        },
+        {
+            "id": "religious",
+            "label": "Religious",
+            "label_de": "Religiös",
+            "genres": [
+                "christian_radio",
+                "christian_ac",
+                "ccm",
+                "worship",
+                "gospel",
+                "southern_gospel",
+                "christian_country",
+                "christian_rock",
+                "christian_hip_hop",
+                "christian_talk",
+                "christian_teaching",
+                "catholic_radio",
+                "religious_talk",
+                "spanish_religious",
+                "latter_day_saints"
+            ],
+            "description": "Faith-based music and word programming. Christian AC, CCM, Worship, Gospel, Christian Talk, Catholic Radio and other traditions are distinct only where practically justified."
+        },
+        {
+            "id": "classical",
+            "label": "Classical",
+            "label_de": "Klassik",
+            "genres": [],
+            "description": "Western classical music. The broad category is sufficient; Public Radio + Classical is valid."
+        },
+        {
+            "id": "seasonal",
+            "label": "Seasonal",
+            "label_de": "Saisonal",
+            "genres": [
+                "christmas_music"
+            ],
+            "description": "Temporary Christmas and Halloween programming."
+        },
+        {
+            "id": "miscellaneous",
+            "label": "Miscellaneous",
+            "label_de": "Verschiedenes",
+            "genres": [
+                "variety_radio",
+                "college_radio",
+                "lgbtq_radio"
+            ],
+            "description": "Mixed-format or audience-focused programmes: Variety, College Radio and LGBTQ+ Radio."
+        },
+        {
+            "id": "talk",
+            "label": "Talk",
+            "label_de": "Talk",
+            "genres": [
+                "all_news_radio",
+                "news_talk",
+                "sports",
+                "spanish_sports",
+                "full_service",
+                "weather_radio",
+                "agriculture",
+                "business_news",
+                "traffic_radio",
+                "spanish_talk",
+                "comedy_radio"
+            ],
+            "description": "News, talk, sports, weather, agriculture, business and other primarily spoken-word programmes."
+        },
+        {
+            "id": "public_radio",
+            "label": "Public Radio",
+            "label_de": "Public Radio",
+            "genres": [],
+            "description": "Public radio programming. The listed shared formats describe the specific programming carried by current stations.",
+            "additionalGenres": [
+                "aaa",
+                "all_news_radio",
+                "classical",
+                "full_service",
+                "jazz",
+                "miscellaneous",
+                "native",
+                "news_talk",
+                "talk",
+                "urban",
+                "urban_ac",
+                "urban_contemporary",
+                "variety_radio"
+            ]
+        },
+        {
+            "id": "community_radio",
+            "label": "Community Radio",
+            "label_de": "Community Radio",
+            "genres": [],
+            "description": "Community-managed or community-centred radio; use category-only until a more specific verified programme exists."
+        }
+    ],
+    "genres": [
+        {
+            "id": "ac",
+            "label": "Adult Contemporary",
+            "category": "pop",
+            "description": "Adult-focused mainstream pop, often mixing familiar older and newer soft-to-midtempo hits."
+        },
+        {
+            "id": "soft_ac",
+            "label": "Soft AC",
+            "category": "pop",
+            "longLabel": "Soft Adult Contemporary",
+            "description": "Softer, familiar adult pop and ballads, with lower intensity and fewer uptempo/current hits than mainstream AC; use only for stations with a consistently soft playlist.",
+            "description_de": "Ruhige, vertraute Pop-Hits und Balladen; deutlich zurückhaltender als normales AC. Nur bei entsprechendem Programmschwerpunkt.",
+            "label_de": "Soft AC"
+        },
+        {
+            "id": "hot_ac",
+            "label": "Hot AC",
+            "category": "pop",
+            "longLabel": "Hot Adult Contemporary",
+            "description": "More current and uptempo adult pop hits than traditional AC, without the full CHR focus."
+        },
+        {
+            "id": "rhythmic_ac",
+            "label": "Rhythmic AC",
+            "category": "pop",
+            "longLabel": "Rhythmic Adult Contemporary",
+            "description": "Adult-targeted rhythmic pop, R&B and dance-friendly familiar hits; unlike Hot AC, rhythm/R&B is central, and unlike Rhythmic CHR it is not primarily current Top 40.",
+            "description_de": "Rhythmischer Pop, R&B und tanzbare Hits für Erwachsene; weder normales Hot AC noch aktuelles Rhythmic CHR.",
+            "label_de": "Rhythmic AC"
+        },
+        {
+            "id": "chr",
+            "label": "CHR",
+            "category": "pop",
+            "longLabel": "Contemporary Hit Radio",
+            "description": "Current mainstream hit radio (Top 40), with frequent rotation of recent popular songs."
+        },
+        {
+            "id": "rhythmic_chr",
+            "label": "Rhythmic CHR",
+            "category": "pop",
+            "longLabel": "Rhythmic Contemporary Hit Radio",
+            "description": "Current hits with a stronger hip-hop, rhythmic pop and dance influence."
+        },
+        {
+            "id": "adult_hits",
+            "label": "Adult Hits",
+            "category": "pop",
+            "description": "Broad-format familiar pop and rock hits from several decades, often variety-branded."
+        },
+        {
+            "id": "classic_hits",
+            "label": "Classic Hits",
+            "category": "pop",
+            "description": "Hit-driven pop/rock nostalgia, commonly focused on the 1970s–1990s or later; not rigidly defined by years."
+        },
+        {
+            "id": "oldies",
+            "label": "Oldies",
+            "category": "pop",
+            "description": "Older pop and early rock hits, especially from the 1950s–1970s; programming years vary by station."
+        },
+        {
+            "id": "mainstream_rock",
+            "label": "Mainstream Rock",
+            "category": "rock",
+            "description": "Mainstream rock format, generally a rotation of current and established rock hits."
+        },
+        {
+            "id": "active_rock",
+            "label": "Active Rock",
+            "category": "rock",
+            "description": "Harder, more current guitar-driven rock (often hard rock and metal) with stronger new-music rotation than a heritage-leaning Mainstream Rock station.",
+            "description_de": "Aktueller, härterer Gitarrenrock, oft Hard Rock/Metal; deutlicher aktueller Schwerpunkt als bei Mainstream Rock.",
+            "label_de": "Active Rock"
+        },
+        {
+            "id": "alternative_rock",
+            "label": "Alternative",
+            "category": "rock",
+            "longLabel": "Alternative Rock",
+            "description": "Alternative or modern rock, primarily rock outside the mainstream/classic-rock sound."
+        },
+        {
+            "id": "classic_alternative",
+            "label": "Classic Alternative",
+            "category": "rock",
+            "description": "Alternative rock, new wave, post-punk and grunge mainly from previous decades, especially the 1980s–2000s; distinguished from current-leaning Alternative Rock.",
+            "description_de": "Älterer Alternative Rock, New Wave, Post-Punk und Grunge, besonders aus den 1980ern bis 2000ern; nicht mit aktuellem Alternative-Radio gleichsetzen.",
+            "label_de": "Classic Alternative"
+        },
+        {
+            "id": "classic_rock",
+            "label": "Classic Rock",
+            "category": "rock",
+            "description": "Established rock music from prior decades, normally album/hit driven rather than current."
+        },
+        {
+            "id": "aaa",
+            "label": "Adult Album Alternative",
+            "category": "rock",
+            "description": "Adult Album Alternative: diverse adult-oriented rock, singer-songwriters and adjacent styles."
+        },
+        {
+            "id": "soft_rock",
+            "label": "Soft Rock",
+            "category": "rock",
+            "description": "Mellow, melodic rock programming with a softer overall sound."
+        },
+        {
+            "id": "new_country",
+            "label": "New Country",
+            "category": "country",
+            "longLabel": "New Country (Current Country Hits)",
+            "description": "Mostly current or recent country hits. Modern/Hot Country are accepted as synonyms when appropriate."
+        },
+        {
+            "id": "country_mix",
+            "label": "Country Mix",
+            "category": "country",
+            "longLabel": "Current and Classic Country Hits",
+            "description": "Mix of present-day country hits and older country favourites."
+        },
+        {
+            "id": "classic_country",
+            "label": "Classic Country",
+            "category": "country",
+            "description": "Mostly older country hits and classic performers rather than current chart rotation."
+        },
+        {
+            "id": "red_dirt",
+            "label": "Red Dirt",
+            "category": "country",
+            "longLabel": "Oklahoma Red Dirt",
+            "description": "Documented Red Dirt/Oklahoma-Texas roots-country focus; not automatically any Texas Country."
+        },
+        {
+            "id": "urban_contemporary",
+            "label": "Urban Contemporary",
+            "category": "urban",
+            "description": "Current mainstream urban-oriented R&B and hip-hop programming."
+        },
+        {
+            "id": "urban_ac",
+            "label": "Urban AC",
+            "category": "urban",
+            "longLabel": "Urban Adult Contemporary",
+            "description": "Adult-oriented R&B and soul, with familiar currents and gold; less current hip-hop/rap than Urban Contemporary. Not synonymous with Urban Oldies, which centers older tracks.",
+            "description_de": "Erwachsenenorientierter R&B/Soul, vertraute aktuelle und ältere Titel; weniger Hip-Hop als Urban Contemporary und jünger als reine Urban Oldies.",
+            "label_de": "Urban AC"
+        },
+        {
+            "id": "rhythmic_oldies",
+            "label": "Rhythmic Oldies",
+            "category": "urban",
+            "description": "Older rhythmic hits spanning R&B, soul, funk, disco and dance-oriented pop. Broader than oldies built around 1950s–1970s pop/rock, but not current Rhythmic CHR.",
+            "label_de": "Rhythmic Oldies",
+            "longLabel": "Rhythmic / Urban Oldies",
+            "description_de": "Ältere rhythmische Hits: R&B, Soul, Funk, Disco und tanzbarer Pop; anders als allgemeine Oldies und aktuelles Rhythmic CHR."
+        },
+        {
+            "id": "classic_hip_hop",
+            "label": "Classic Hip-Hop",
+            "category": "urban",
+            "description": "Primarily older hip-hop and rap tracks from previous decades."
+        },
+        {
+            "id": "dance",
+            "label": "Dance",
+            "category": "dance_electronic",
+            "description": "Dance and electronic club/pop music where dance is the primary consistent format."
+        },
+        {
+            "id": "blues",
+            "label": "Blues",
+            "category": "jazz",
+            "description": "Blues-focused music programming, including traditional and modern styles."
+        },
+        {
+            "id": "smooth_jazz",
+            "label": "Smooth Jazz",
+            "category": "jazz",
+            "description": "Accessible, smooth contemporary instrumental jazz, sometimes with R&B elements."
+        },
+        {
+            "id": "adult_standards",
+            "label": "Adult Standards",
+            "category": "easy_listening",
+            "description": "Standards and established easy-listening vocal music for adult audiences."
+        },
+        {
+            "id": "bluegrass",
+            "label": "Bluegrass",
+            "category": "folk",
+            "description": "Acoustic American bluegrass music; not an automatic synonym for Country."
+        },
+        {
+            "id": "americana",
+            "label": "Americana",
+            "category": "folk",
+            "description": "American roots-oriented music, mixing folk, country, blues and related traditions."
+        },
+        {
+            "id": "regional_mexican",
+            "label": "Regional Mexican",
+            "category": "latin",
+            "description": "Broad Regional Mexican programming, including banda, norteño, ranchera and mariachi when no narrower format is needed."
+        },
+        {
+            "id": "tejano",
+            "label": "Tejano",
+            "category": "latin",
+            "description": "Tejano/Tex-Mex music with regional Mexican and U.S. influences."
+        },
+        {
+            "id": "tropical",
+            "label": "Tropical",
+            "category": "latin",
+            "description": "Latin tropical music, such as salsa, merengue and cumbia."
+        },
+        {
+            "id": "urbano",
+            "label": "Urbano",
+            "category": "latin",
+            "description": "Contemporary Latin urban music, including reggaeton and Latin rap."
+        },
+        {
+            "id": "rock_en_espanol",
+            "label": "Rock en Español",
+            "category": "latin",
+            "description": "Spanish-language rock music."
+        },
+        {
+            "id": "romantica",
+            "label": "Romántica",
+            "category": "latin",
+            "description": "Spanish-language romantic ballads and softer popular music."
+        },
+        {
+            "id": "latin_pop",
+            "label": "Latin Pop",
+            "category": "latin",
+            "longLabel": "Latin Pop / Spanish Pop",
+            "description": "Mainstream Latin pop not better described as Regional Mexican, Tropical or Urbano."
+        },
+        {
+            "id": "spanish_chr",
+            "label": "Spanish CHR",
+            "category": "latin",
+            "longLabel": "Spanish Contemporary Hit Radio",
+            "label_de": "Spanisches CHR",
+            "description": "Spanish-language current-hit radio programming."
+        },
+        {
+            "id": "spanish_oldies",
+            "label": "Spanish Oldies",
+            "category": "latin",
+            "longLabel": "Spanish-Language Oldies",
+            "label_de": "Spanische Oldies",
+            "description": "Spanish-language older hits and nostalgia-focused music."
+        },
+        {
+            "id": "spanish_adult_hits",
+            "label": "Spanish Adult Hits",
+            "category": "latin",
+            "longLabel": "Spanish-Language Adult Hits",
+            "label_de": "Spanische Adult Hits",
+            "description": "Broad Spanish-language familiar popular hits across multiple decades."
+        },
+        {
+            "id": "world_music",
+            "label": "World Music",
+            "category": "multicultural",
+            "description": "Music from diverse world traditions not covered by a narrower catalog choice."
+        },
+        {
+            "id": "reggae",
+            "label": "Reggae",
+            "category": "multicultural",
+            "description": "Reggae-focused music rather than general world or Caribbean music."
+        },
+        {
+            "id": "desi",
+            "label": "Desi",
+            "category": "multicultural",
+            "longLabel": "Desi Music",
+            "description": "South Asian music programming, such as Hindi/Punjabi popular music."
+        },
+        {
+            "id": "j_pop",
+            "label": "J-Pop",
+            "category": "multicultural",
+            "longLabel": "Japanese Pop",
+            "description": "Japanese pop music, including adjacent Japanese pop-focused programmes."
+        },
+        {
+            "id": "k_pop",
+            "label": "K-Pop",
+            "category": "multicultural",
+            "longLabel": "Korean Pop",
+            "description": "Korean pop music or Korean-pop-focused stations."
+        },
+        {
+            "id": "native",
+            "label": "Native",
+            "category": "multicultural",
+            "longLabel": "Tribal / Native Radio",
+            "description": "Indigenous/Native American radio music and cultural programming; not a generic English-language category."
+        },
+        {
+            "id": "polka",
+            "label": "Polka",
+            "category": "multicultural",
+            "description": "Polka-focused traditional and dance music."
+        },
+        {
+            "id": "ethnic_international",
+            "label": "Ethnic / International",
+            "category": "multicultural",
+            "longLabel": "Ethnic / International Radio",
+            "description": "International, diaspora or multilingual community music and talk not represented by a narrower format."
+        },
+        {
+            "id": "christian_radio",
+            "label": "Christian Radio",
+            "category": "religious",
+            "description": "Mixed or broad Christian programming when music, faith-talk and teaching cannot be reliably separated. Prefer a more specific established programme type when known."
+        },
+        {
+            "id": "christian_ac",
+            "label": "Christian AC",
+            "category": "religious",
+            "longLabel": "Christian Adult Contemporary",
+            "description": "Christian Adult Contemporary: adult-oriented mix of familiar newer and older contemporary Christian hits."
+        },
+        {
+            "id": "ccm",
+            "label": "Contemporary Christian",
+            "category": "religious",
+            "label_de": "Contemporary Christian",
+            "description": "Contemporary Christian Music: broad current-era Christian pop/hit music. This is not exclusively the newest songs."
+        },
+        {
+            "id": "worship",
+            "label": "Worship",
+            "category": "religious",
+            "description": "Music centred on praise and worship, as distinct from general Christian pop or Christian AC."
+        },
+        {
+            "id": "gospel",
+            "label": "Gospel",
+            "category": "religious",
+            "longLabel": "Gospel Music",
+            "description": "Gospel music; use Southern Gospel only for a confirmed distinct Southern Gospel focus."
+        },
+        {
+            "id": "southern_gospel",
+            "label": "Southern Gospel",
+            "category": "religious",
+            "description": "Southern Gospel vocal and quartet tradition with characteristic styles distinct from many Urban Gospel programmes."
+        },
+        {
+            "id": "christian_country",
+            "label": "Christian Country",
+            "category": "religious",
+            "longLabel": "Christian / Inspirational Country Music",
+            "description": "Country instrumentation and style with a primarily explicit Christian faith message. Not equivalent to secular Country with positive lyrics, and not the quartet/vocal Southern Gospel format. Do not infer this genre solely from the branding Positive Country.",
+            "description_de": "Country-Musik mit überwiegend ausdrücklich christlichen Inhalten; nicht mit bloß positivem säkularem Country oder Southern Gospel verwechseln. Positive-Country-Marken allein reichen nicht als Nachweis."
+        },
+        {
+            "id": "christian_rock",
+            "label": "Christian Rock / Alternative",
+            "category": "religious",
+            "longLabel": "Christian Rock & Alternative",
+            "description": "Christian-message rock, alternative and hard rock where guitar-driven music dominates. Do not subdivide minor rock styles; a broad mixed network such as RadioU needs playlist verification before assigning.",
+            "description_de": "Christlicher Rock und Alternative einschließlich härterer Rockmusik. Nur bei musikalischem Schwerpunkt einsetzen; gemischte Sender wie RadioU nach Playlist prüfen."
+        },
+        {
+            "id": "christian_hip_hop",
+            "label": "Christian Hip-Hop",
+            "category": "religious",
+            "longLabel": "Christian Hip-Hop / Rhythmic",
+            "description": "Christian-message hip-hop/rap and rhythmic urban pop; suitable for specifically focused networks such as BOOST Radio rather than general CCM or Christian AC.",
+            "description_de": "Christlicher Hip-Hop, Rap und rhythmischer Pop mit Glaubensbezug; etwa BOOST Radio. Nicht automatisch alle CCM- oder Christian-AC-Sender."
+        },
+        {
+            "id": "christian_talk",
+            "label": "Christian Talk",
+            "category": "religious",
+            "longLabel": "Christian Talk Radio",
+            "description": "Christian conversations, interviews, call-in shows, current affairs and faith discussions. Use Christian Teaching instead for chiefly sermons, Bible lessons and preaching.",
+            "description_de": "Christliche Gespräche, Interviews und Diskussionen. Bei überwiegend Bibelunterricht und Predigten Christian Teaching wählen."
+        },
+        {
+            "id": "christian_teaching",
+            "label": "Christian Teaching",
+            "category": "religious",
+            "longLabel": "Christian Teaching & Preaching",
+            "description": "Predominantly Bible study, scripture explanation, sermons and structured Christian instruction (e.g. CSN Radio or Bott Radio Network). Unlike Christian Talk, long-form teaching/preaching is the core, not interviews or call-in discussions. Catholic-led stations remain Catholic Radio.",
+            "description_de": "Überwiegend Bibelunterricht, Auslegung, Predigten und christliche Glaubenslehre (z. B. CSN Radio, Bott Radio). Anders als Christian Talk mit Gesprächsschwerpunkt. Für katholische Programme weiterhin Catholic Radio."
+        },
+        {
+            "id": "catholic_radio",
+            "label": "Catholic Radio",
+            "category": "religious",
+            "description": "Catholic programmes including Mass, the rosary, religious teaching, prayer, talk and news; a distinctive format within Christianity."
+        },
+        {
+            "id": "religious_talk",
+            "label": "Religious Talk",
+            "category": "religious",
+            "longLabel": "Religious Talk Radio",
+            "description": "Faith-focused talk of mixed, other or not clearly identified tradition."
+        },
+        {
+            "id": "spanish_religious",
+            "label": "Spanish Religious",
+            "category": "religious",
+            "longLabel": "Spanish-Language Religious Radio",
+            "label_de": "Spanischsprachig religiös",
+            "description": "Spanish-language religious broadcasting without a documented more specific format."
+        },
+        {
+            "id": "latter_day_saints",
+            "label": "Latter-day Saints Radio",
+            "category": "religious",
+            "description": "Programmes explicitly identified with the Church of Jesus Christ of Latter-day Saints (for example its dedicated channel)."
+        },
+        {
+            "id": "christmas_music",
+            "label": "Christmas",
+            "category": "seasonal",
+            "longLabel": "Christmas Music",
+            "description": "Christmas and holiday-season music programming."
+        },
+        {
+            "id": "variety_radio",
+            "label": "Variety",
+            "category": "miscellaneous",
+            "longLabel": "Variety Radio",
+            "description": "Mixed or eclectic programming that does not follow a single narrow music format."
+        },
+        {
+            "id": "college_radio",
+            "label": "College Radio",
+            "category": "miscellaneous",
+            "description": "College/university radio with student, independent or campus-driven programming; format may vary."
+        },
+        {
+            "id": "lgbtq_radio",
+            "label": "LGBTQ+ Radio",
+            "category": "miscellaneous",
+            "description": "A mixed programme expressly oriented to LGBTQ+ audiences, e.g. Channel Q, Pride Radio or K-GAY, including pop/dance and talk."
+        },
+        {
+            "id": "all_news_radio",
+            "label": "All News",
+            "category": "talk",
+            "longLabel": "All-News Radio",
+            "description": "Predominantly rolling news and information with minimal extended talk programming."
+        },
+        {
+            "id": "news_talk",
+            "label": "News/Talk",
+            "category": "talk",
+            "description": "Combined news and talk radio; political outlook must not be inferred from this label."
+        },
+        {
+            "id": "sports",
+            "label": "Sports",
+            "category": "talk",
+            "description": "Sports commentary, coverage and live game programming not specifically Spanish-language."
+        },
+        {
+            "id": "spanish_sports",
+            "label": "Spanish Sports",
+            "category": "talk",
+            "longLabel": "Spanish-Language Sports Talk Radio",
+            "description": "Spanish-language sports coverage, news, talk and live matches (e.g. TUDN Radio)."
+        },
+        {
+            "id": "full_service",
+            "label": "Full Service",
+            "category": "talk",
+            "description": "Broad local AM-style service combining news, talk, weather and some music."
+        },
+        {
+            "id": "weather_radio",
+            "label": "Weather Radio",
+            "category": "talk",
+            "description": "Continuous weather conditions, warnings and forecasts, including NOAA services."
+        },
+        {
+            "id": "agriculture",
+            "label": "Agriculture",
+            "category": "talk",
+            "longLabel": "Agricultural News & Talk",
+            "label_de": "Landwirtschaft",
+            "description": "Farm/agricultural news, rural affairs, commodity markets and weather; not ordinary Country music."
+        },
+        {
+            "id": "business_news",
+            "label": "Business News",
+            "category": "talk",
+            "longLabel": "Business & Financial News",
+            "label_de": "Wirtschaftsnachrichten",
+            "description": "Business, financial markets and economic-news-focused programmes."
+        },
+        {
+            "id": "traffic_radio",
+            "label": "Traffic Radio",
+            "category": "talk",
+            "longLabel": "Traffic Information Radio",
+            "label_de": "Verkehrsfunk",
+            "description": "Primarily traffic updates and roadway/travel conditions."
+        },
+        {
+            "id": "spanish_talk",
+            "label": "Spanish Talk",
+            "category": "talk",
+            "longLabel": "Spanish-Language Talk Radio",
+            "label_de": "Spanischsprachiger Talk",
+            "description": "Spanish-language news/talk programming not chiefly sports."
+        },
+        {
+            "id": "comedy_radio",
+            "label": "Comedy",
+            "category": "talk",
+            "longLabel": "Comedy Radio",
+            "description": "Stand-up, sketch comedy or comedy-led spoken-word programming."
+        }
+    ]
+}

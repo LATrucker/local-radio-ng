@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Radio NG · Settings</title>
+<link rel="preconnect" href="https://localradio.koenvh.nl">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="settings.css">
+<script defer src="/config.js"></script>
+<script defer src="/lib/js/radio-formats.js"></script>
+<script defer src="/lib/js/settings-core.js"></script>
+<script defer src="pickers.js"></script>
+<script defer src="favourites.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div id="updateBanner" hidden>
+<div class="wrap update-bar"><span id="updateBannerMessage" role="status"></span>
+<a id="updateReleaseLink" target="_blank" rel="noopener noreferrer" data-label="updateReleaseLink"></a>
+<button id="dismissUpdateBanner" type="button" aria-label="Close" title="Close">×</button></div>
+</div>
+<header><div class="wrap head">
+<a class="brand" href="#overview"><img src="/lib/img/icon.png" alt="" width="42" height="42"><span>Local Radio <b>NG</b><small id="brandTitle">Settings</small></span></a>
+<div class="tools">
+<label><span data-label="language"></span><select id="language" disabled></select></label>
+<button id="theme" disabled>◐</button>
+</div></div></header>
+<main class="wrap">
+<div class="bar" id="bar" hidden>
+<div id="games" role="group"><button data-game="both" data-label="bothGames"></button><button data-game="ats">ATS</button><button data-game="ets2">ETS2</button></div>
+<span id="status" role="status"></span>
+</div>
+<div id="alert" role="alert" hidden><span></span><div class="actions"><button id="backup"></button><button id="retry"></button><button id="reload"></button></div></div>
+<p id="boot" role="status">Local Radio NG …</p>
+<div id="layout" hidden>
+<aside class="navigation">
+<nav id="menu"></nav>
+<div id="lookup"><input id="search" type="search" autocomplete="off" data-placeholder="settingsSearch"><div id="results" hidden></div></div>
+</aside>
+<div id="content"><h1 id="heading" tabindex="-1"></h1>
+<div id="inventory" class="notice" hidden></div>
+<section id="overview">
+<p class="section-intro" data-label="overviewIntro"></p>
+<div class="panel update-preference">
+<div class="field-title">
+<label class="choice"><input id="automaticUpdates" type="checkbox" checked aria-describedby="automaticUpdatesHelp"><span data-label="automaticUpdates"></span></label>
+<span class="overview-help"><button type="button" class="help-dot" aria-describedby="automaticUpdatesHelp" aria-expanded="false">?</button><span class="help-tooltip" id="automaticUpdatesHelp" role="tooltip" data-label="automaticUpdatesHelp"></span></span>
+</div>
+</div>
+<div class="panel overview-favourite">
+<div class="overview-list">
+<div class="field-title"><span data-label="favouriteFile"></span><span class="overview-help"><button type="button" class="help-dot" aria-describedby="favouriteFileHelp" aria-expanded="false">?</button><span class="help-tooltip" id="favouriteFileHelp" role="tooltip" data-label="favouriteFileHelp"></span></span></div>
+<div class="library-choices"><label><select id="overviewFavouriteFile"></select></label>
+<select id="overviewFavouriteGame" hidden><option value="ats">ATS</option><option value="ets2">ETS2</option></select></div>
+</div>
+<button id="setOverviewDefaultFavouriteList" data-label="setDefaultFavouriteList" disabled></button>
+<button id="manageOverviewFavourites" data-label="manageFavorites"></button>
+<label class="choice overview-favourite-picker"><input id="showFavouriteListInPlayer" type="checkbox" checked><span data-label="showFavouriteListInPlayer"></span></label>
+</div>
+<fieldset class="panel overview-bands" id="overviewAtsBands" hidden>
+<legend><span data-label="atsBands"></span><span class="overview-help"><button type="button" class="help-dot" aria-describedby="atsBandsHelp" aria-expanded="false">?</button><span class="help-tooltip" id="atsBandsHelp" role="tooltip" data-label="atsBandsHelp"></span></span></legend>
+<div class="band-choices" id="atsBandChoices"></div>
+</fieldset>
+<fieldset class="panel overview-bands" id="overviewReception">
+<legend><span data-label="allowedReception"></span><span class="overview-help"><button type="button" class="help-dot" aria-describedby="allowedReceptionHelp" aria-expanded="false">?</button><span class="help-tooltip" id="allowedReceptionHelp" role="tooltip" data-label="allowedReceptionHelp"></span></span></legend>
+<div class="band-choices" id="receptionChoices"></div>
+</fieldset>
+<div id="overviewRows"></div>
+</section>
+<section id="categories" hidden>
+<p class="section-intro" data-label="categoriesIntro"></p>
+<p id="noGenres" class="notice" hidden></p>
+<div class="panel" id="genrePanel" hidden>
+<div class="line"><button id="allGenres"></button></div>
+<label><span data-label="genreSearch"></span><input type="search" id="genreQuery"></label>
+<div id="genres"></div>
+</div>
+</section>
+<section id="stations" hidden>
+<p class="section-intro" data-label="stationsIntro"></p>
+<div class="panel">
+
+<div class="station-filters">
+<label><span data-label="stationQuery"></span><input type="search" id="stationQuery"></label>
+<div class="station-filter-row">
+<label><span id="stationAreaLabel" data-label="area"></span><select id="area" multiple></select></label>
+<label id="stateField"><span data-label="state"></span><select id="stationState" multiple></select></label>
+</div>
+<div class="station-filter-row station-format-filters" id="stationFormatFilters">
+<label id="bandField"><span data-label="band"></span><select id="stationBand" multiple></select></label>
+<label><span data-label="category"></span><select id="stationCategory" multiple></select></label>
+<label><span data-label="genre"></span><select id="stationFormat" multiple></select></label>
+</div>
+<div class="station-filter-row">
+<label><span data-label="filter"></span><select id="filter"></select></label>
+
+</div>
+</div>
+<div class="choice station-logo-choice"><input type="checkbox" id="showStationLogos" aria-labelledby="stationLogoText" checked><span id="stationLogoText" data-label="showStationLogos"></span></div>
+<div id="categoryFilter" class="line" hidden><span></span><button type="button" data-label="clearSearch"></button></div>
+<div id="summary" class="line"></div>
+<div id="bulk" class="actions"></div>
+<div id="rows"></div><button id="more" data-label="more"></button>
+</div></section>
+<section id="favorites" hidden>
+<p class="section-intro" data-label="favoritesIntro"></p>
+<div class="panel">
+<div class="line favourites-picker">
+<div class="favourite-choice">
+<div class="field-title"><span data-label="favouriteFile"></span>
+<span class="overview-help"><button type="button" class="help-dot" aria-describedby="libraryHelp" aria-expanded="false">?</button><span class="help-tooltip" id="libraryHelp" role="tooltip" data-label="libraryHelp"></span></span></div>
+<label><select id="activeFavouriteFile"></select></label></div>
+<button id="setDefaultFavouriteList" data-label="setDefaultFavouriteList" disabled></button>
+<button id="renameFavouriteList" data-label="renameFavouriteList" disabled></button>
+<button id="deleteFavouriteList" class="danger" data-label="deleteFavouriteList" disabled></button>
+</div>
+<details id="favouriteFileOptions">
+<summary data-label="favouriteFileOptions"></summary>
+<div class="actions favourites-file-actions">
+<button id="newFavouriteList" data-label="newFavouriteList"></button>
+<button id="importFavourites" data-label="importFavourites"></button>
+</div>
+<p id="favouriteFileMode" class="warn" hidden></p>
+<input id="favouritesFile" type="file" accept=".json,application/json" hidden>
+<div class="actions">
+<span class="tooltip-anchor"><button id="exportLegacyFavourites" data-label="exportLegacyFavourites" aria-describedby="legacyExportHelp"></button>
+<span class="help-tooltip" id="legacyExportHelp" role="tooltip" data-label="legacyExportHelp"></span></span>
+<button id="openFavouriteBackup" data-label="openFavouriteBackup"></button>
+</div></details>
+</div>
+<div class="panel">
+<div class="line favourite-manager-heading">
+<h2><span data-label="manageFavorites"></span><span class="overview-help"><button type="button" class="help-dot" aria-describedby="manageFavouritesHelp" aria-expanded="false">?</button><span class="help-tooltip" id="manageFavouritesHelp" role="tooltip" data-label="manageFavouritesHelp"></span></span></h2>
+<div class="actions">
+<button id="toggleAllFavourites" type="button" aria-controls="allFavourites" aria-expanded="false" data-label="showAllFavourites"></button>
+<button id="manageGenreOrder" type="button" data-label="manageFavouriteGenres"></button>
+<button id="favouriteOptions" type="button" data-label="favouriteFileOptions"></button>
+</div>
+</div>
+<label for="favouriteArea" data-label="findFavouriteArea"></label>
+<div class="favorites-area"><input id="favouriteArea" type="search" autocomplete="off"></div>
+<div id="allFavourites" hidden>
+<div class="line favourite-browse">
+<label id="favouriteStateField" hidden><span data-label="state"></span><select id="favouriteState" multiple></select></label>
+<label id="favouriteRegionField" hidden><span data-label="region"></span><select id="favouriteRegion" multiple></select></label>
+<div class="actions favourite-pages" id="favouriteTopPager" hidden>
+<button type="button" data-label="previousPage" data-step="-1"></button>
+<span role="status"></span>
+<button type="button" data-label="nextPage" data-step="1"></button>
+</div>
+</div>
+<div id="favouriteGroups"></div>
+<div class="actions favourite-pages" id="favouriteBottomPager" hidden>
+<button type="button" data-label="previousPage" data-step="-1"></button>
+<span role="status"></span>
+<button type="button" data-label="nextPage" data-step="1"></button>
+</div>
+</div>
+<div id="favouriteAreaDetails" hidden>
+<div class="line"><h2 id="favouriteAreaTitle"></h2><button id="clearAreaFavourites" class="danger" data-label="removeAreaFavourites" hidden></button></div>
+<p id="favouriteOrder" data-label="favouriteOrder"></p>
+<ol id="areaFavourites" class="favourite-list"></ol>
+<div class="fields">
+<label class="wide"><span data-label="favouriteStationSearch"></span><input id="favouriteStationQuery" type="search"></label>
+<label><span data-label="band"></span><select id="favouriteBand"></select></label>
+<label><span data-label="genre"></span><select id="favouriteGenre"></select></label>
+</div>
+<p id="favouriteStationCount" role="status"></p>
+<ol id="favouriteStations" class="favourite-list"></ol>
+<button id="moreFavouriteStations" data-label="more"></button>
+</div>
+</div>
+<details class="panel" id="favouriteGenerator">
+<summary><span data-label="favouriteGenerator"></span><span class="overview-help"><button type="button" class="help-dot" aria-describedby="generatorHelp" aria-expanded="false">?</button><span class="help-tooltip" id="generatorHelp" role="tooltip" data-label="generatorHelp"></span></span></summary>
+<div class="line generator-toolbar">
+<button id="toggleGeneratorCategories" type="button" aria-expanded="true" aria-controls="generatorFormatPanel" data-label="collapseGeneratorCategories"></button>
+<button id="exportGeneratedFavourites" class="primary" type="button" data-label="exportFavourites"></button>
+</div>
+<div id="generatedDownloads" hidden>
+<span data-label="downloadAgain"></span><div class="actions"></div>
+</div>
+<div class="generator-options">
+<div class="generator-selection-info">
+<strong id="generatorStationCount"></strong>
+<label class="choice"><input type="checkbox" id="generatorSelectedOnly"><span data-label="selectedOnly"></span></label>
+</div>
+<div class="actions" id="generatorCategoryScope" hidden></div>
+<div class="generator-filters">
+<label><span data-label="filterName"></span><select id="generatorNameFilter" multiple></select></label>
+<label><span data-label="filterLocation"></span><select id="generatorLocationFilter" multiple></select></label>
+<label><span data-label="filterFormat"></span><select id="generatorFormatFilter" multiple></select></label>
+<button id="showAllGeneratorStations" type="button" data-label="showAllGeneratorStations" aria-pressed="false"></button>
+</div>
+<p id="generatorPreview" role="status"></p>
+</div>
+<div class="generator-layout">
+<div class="generator-sidebar" id="generatorFormatPanel">
+<h3 id="generatorFormatsTitle" data-label="categories"></h3>
+<div id="generatorFormats" class="generator-formats" role="group" aria-labelledby="generatorFormatsTitle"></div>
+</div>
+<div class="generator-list">
+<div class="generator-table-scroll" id="generatorResults">
+<table class="generator-table">
+<thead><tr>
+<th scope="col"><div class="generator-name-heading"><input type="checkbox" id="toggleGeneratorStations"><button type="button" data-sort="name" data-label="stationName"></button></div></th>
+<th scope="col"><button type="button" data-sort="location" data-label="stationLocation"></button></th>
+<th scope="col"><button type="button" data-sort="format" data-label="format"></button></th>
+</tr></thead>
+<tbody id="generatorStationRows"></tbody>
+</table>
+</div>
+<div class="actions generator-pager" id="generatorPager" hidden>
+<button type="button" id="previousGeneratorPage" data-label="previousPage"></button><span id="generatorPage" aria-live="polite"></span><button type="button" id="nextGeneratorPage" data-label="nextPage"></button>
+</div>
+</div>
+</div>
+</details>
+</section>
+<section id="events" hidden>
+<div class="panel">
+<p id="eventStatus" role="status"></p>
+<pre id="eventLog" tabindex="0"></pre>
+<div class="actions"><button id="openLogs" type="button" data-label="openLogs"></button>
+<button id="exportLogs" type="button" data-label="exportLogs"></button></div>
+</div>
+</section>
+</div></div>
+<footer class="settings-footer">
+<a href="https://github.com/LATrucker/local-radio-ng" target="_blank" rel="noopener noreferrer">Local Radio NG · GitHub</a>
+</footer>
+</main>
+<div id="toast" role="status" hidden><span></span><button id="undo"></button></div>
+<dialog id="libraryOptionsDialog" aria-labelledby="libraryOptionsHeading">
+<h2 id="libraryOptionsHeading" data-label="favouriteFileOptions"></h2>
+<div id="favouriteCounts"></div><p id="orphanSummary"></p>
+<div class="actions"><button type="button" class="danger" id="removeOrphans" data-label="removeOrphans"></button>
+<button type="button" id="closeOptions" data-label="closeOptions"></button></div>
+</dialog>
+<dialog id="genreOrderDialog" aria-labelledby="genreOrderTitle"><form method="dialog">
+<h2 id="genreOrderTitle"></h2>
+<p id="genreOrderHelp"></p>
+<p id="saveGeneratedListHelp" data-label="saveGeneratedListHelp" hidden></p>
+<div class="genre-order-add">
+<label><span data-label="format"></span><select id="genreOrderChoice"></select></label>
+<button type="button" id="genreOrderAdd" data-label="addGenrePriority"></button>
+</div>
+<div class="genre-order-layout">
+<section id="addFavouriteGenres" hidden>
+<h3 data-label="addFavouriteGenres"></h3>
+<label class="favourite-genre-search"><span data-label="genreSearch"></span><input id="favouriteGenreQuery" type="search" autocomplete="off" aria-controls="favouriteGenreCatalog"></label>
+<div id="favouriteGenreCatalog"></div>
+</section>
+<section>
+<h3 id="favouriteGenreOrderHeading" data-label="favouriteGenreOrder" hidden></h3>
+<ol id="genreOrderList" class="genre-order-list"></ol>
+<p id="genreOrderEmpty" data-label="noFavouriteGenres" hidden></p>
+</section>
+</div>
+<div class="actions"><button value="cancel" data-label="cancel"></button><button id="genreOrderSave" value="save" class="primary"></button></div>
+</form></dialog>
+<dialog id="emptyListDialog" aria-labelledby="emptyListTitle" aria-describedby="emptyListQuestion">
+<form method="dialog">
+<h2 id="emptyListTitle" data-label="newFavouriteList"></h2>
+<p id="emptyListQuestion"></p>
+<div class="empty-games">
+<label class="choice"><input type="checkbox" value="ats" checked> ATS</label>
+<label class="choice"><input type="checkbox" value="ets2" checked> ETS2</label>
+</div>
+<div class="actions">
+<button type="button" data-label="cancel" id="cancelEmpty"></button>
+<button value="create" id="createEmpty" class="primary" data-label="createList"></button>
+</div>
+</form></dialog>
+<dialog id="companionDialog" aria-labelledby="companionTitle" aria-describedby="companionHint">
+<form method="dialog">
+<h2 id="companionTitle"></h2>
+<p id="companionHint" data-label="companionHint"></p>
+<div class="actions">
+<button type="button" id="cancelCompanion" data-label="cancel"></button>
+<button value="no" data-label="choiceNo"></button><button value="yes" data-label="choiceYes" class="primary"></button>
+</div>
+</form></dialog>
+<dialog id="dialog" aria-labelledby="modalTitle"><form method="dialog">
+<h2 id="modalTitle"></h2><p id="modalText"></p><div id="modalField"></div>
+<div class="actions"><button type="button" id="cancel" data-label="cancel"></button><button id="yes" class="primary" data-label="ok"></button></div>
+</form></dialog>
+</body></html>
