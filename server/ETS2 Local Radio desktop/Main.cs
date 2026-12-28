@@ -806,6 +806,7 @@ namespace ETS2_Local_Radio_server
                 LastMapTruckPosition = null;
                 ets2data = null;
                 currentGame = detected;
+                OverlayDesign.SimulatorChanged(detected);
                 RefreshSimulatorStatus();
                 Log.Record(LogEvent.SimulatorChanged, game: detected);
                 UpdateOverlayForRunningGame();

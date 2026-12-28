@@ -71,7 +71,14 @@ namespace ETS2_Local_Radio_server
         private static float surfaceDpi=1;
         private static Action<int,int> surfaceHandler;
         private static string optionsGame="";
+        private static string pendingInitialWorldGame;
         private static bool Ready(){return current!=null && current.worldReady && current.status!="hidden" && DateTime.UtcNow-received<TimeSpan.FromSeconds(4);}
+
+        internal static void SimulatorChanged(string game)
+        {
+            lock(Gate)pendingInitialWorldGame=Settings.IsOverlayGame(game)?game:null;
+        }
+
         internal static void Toggle()
         {
             lock(Gate)
@@ -352,6 +359,9 @@ namespace ETS2_Local_Radio_server
                 var previous=current;
                 bool ready=state.worldReady && state.status!="hidden" && (!String.IsNullOrEmpty(state.stationId) ||
                     options.Mode=="permanent" && state.status=="no-signal");
+                // Claim the first card once per simulator run, independent of player or audio session changes.
+                bool initialWorldCard=ready && state.game==pendingInitialWorldGame;
+                if(initialWorldCard)pendingInitialWorldGame=null;
                 bool selected=visibility.TakeStationSelection(state.sourceId,state.stationSelection);
                 string nextEvent=state.game+"|"+state.worldEpoch+"|"+state.worldReady+"|"+state.mode+"|"+state.stationId+"|"+state.status+"|"+state.primaryName+"|"+state.frequency+"|"+state.hdNumber+"|"+options.Mode;
                 bool incomingNotice=!String.IsNullOrEmpty(state.noticeId) && state.noticeId!=lastNoticeId;
@@ -367,7 +377,7 @@ namespace ETS2_Local_Radio_server
                 bool wasVisible=visibleWanted;
                 visibility.StationChanged(options,selected,ready);
                 bool start=visibility.Allowed(options,ready) &&
-                    (selected || options.Mode=="permanent" && !wasVisible);
+                    (selected || options.Mode=="change" && initialWorldCard || options.Mode=="permanent" && !wasVisible);
                 if(start)
                 {
                     displayStarted=false;displayExpired=false;showUntil=DateTime.MinValue;

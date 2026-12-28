@@ -32,6 +32,7 @@ internal static class OverlaySongTitleTests
         CheckInformationLayout();
         CheckDragOrderAndLocalizedNames();
         CheckOverlayPlaybackSource();
+        CheckInitialWorldOverlay();
         CheckLogoIndicators();
         CheckBlockWidth();
         CheckTimeline();
@@ -85,6 +86,66 @@ internal static class OverlaySongTitleTests
         Set(other,"sourceId","embedded");Set(other,"playbackStartedAt",0L);
         Check(Accept(),"The active publisher can report that playback stopped");
         Console.WriteLine("OK inactive and stale players cannot replace active overlay metadata");
+    }
+
+    private static void CheckInitialWorldOverlay()
+    {
+        var runningGame=TypeOf("Main").GetField("currentGame",Flags);
+        var visible=Design.GetField("visibleWanted",Flags);
+        var deadline=Design.GetField("showUntil",Flags);
+        lock(Design.GetField("Gate",Flags).GetValue(null))
+        {
+            foreach(var game in new[]{"ats","ets2"})
+            {
+                runningGame.SetValue(null,game);
+                var options=New(Options);
+                Set(options,"Mode","change");
+                Design.GetField("options",Flags).SetValue(null,options);
+                Design.GetField("optionsGame",Flags).SetValue(null,game);
+                Call(Design,"SimulatorChanged",null,game);
+
+                void Publish(string station,bool worldReady=true,string source="embedded",long playback=0,long selection=0)
+                {
+                    var state=Sample("");
+                    Set(state,"game",game);Set(state,"mode","station");Set(state,"stationId",station);
+                    Set(state,"worldReady",worldReady);Set(state,"sourceId",source+game);
+                    Set(state,"playbackStartedAt",playback);Set(state,"stationSelection",selection);
+                    if(station=="" || station.StartsWith("gap:",StringComparison.Ordinal))Set(state,"status","no-signal");
+                    Call(Design,"Accept",null,state);
+                }
+
+                Publish("",worldReady:false);
+                Publish("");
+                Check(!(bool)visible.GetValue(null),game+": wait for the first displayable card");
+                Publish("first station");
+                Check((bool)visible.GetValue(null),game+": show the first station before audio starts");
+
+                DateTime expires=DateTime.UtcNow.AddSeconds(5);
+                Design.GetField("displayStarted",Flags).SetValue(null,true);
+                deadline.SetValue(null,expires);
+                string gap=game=="ats"?"gap:FM":"gap:ets2";
+                Publish(gap);
+                Publish("first station",playback:1);
+                Check(expires.Equals(deadline.GetValue(null)),game+": keep the deadline through signal loss and recovery");
+
+                deadline.SetValue(null,DateTime.UtcNow.AddSeconds(-1));
+                Call(Design,"CheckExpiry",null,new object[]{null});
+                Publish("first station",source:"browser",playback:2);
+                Check(!(bool)visible.GetValue(null),game+": switching player cannot reopen the expired overlay");
+                Publish("second station",source:"browser",playback:3,selection:1);
+                Check((bool)visible.GetValue(null),game+": a manual tune can still reopen the overlay");
+
+                Publish("",worldReady:false,source:"browser");
+                Call(Design,"SimulatorChanged",null,"none");
+                Call(Design,"SimulatorChanged",null,game);
+                Publish(gap,source:"browser");
+                Check((bool)visible.GetValue(null),game+": a new simulator run can start with a reception gap");
+                Publish("",worldReady:false,source:"browser");
+            }
+            runningGame.SetValue(null,"none");
+            Call(Design,"SimulatorChanged",null,"none");
+        }
+        Console.WriteLine("OK first world card, expiry, player changes and simulator restarts for ATS and ETS2");
     }
 
     private static void CheckDragOrderAndLocalizedNames()
