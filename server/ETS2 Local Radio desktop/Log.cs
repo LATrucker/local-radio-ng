@@ -134,9 +134,13 @@ namespace ETS2_Local_Radio_server
         [Description("An application update check started.")] UpdateCheckStarted,
         [Description("The update check found no newer release.")] UpdateNotFound,
         [Description("The update check found a newer release.")] UpdateAvailable,
-        [Description("The update installer was started.")] UpdateStarted,
+        [Description("The update runner is ready to install after shutdown.")] UpdateStarted,
         [Description("An update check or download failed.")] UpdateError,
         [Description("The update service returned an HTTP response.")] UpdateHttpResponse,
+        [Description("Local Radio NG did not exit in time for the update.")] UpdateShutdownTimeout,
+        [Description("The update was installed and the program version was verified.")] UpdateInstalled,
+        [Description("The downloaded update could not be installed.")] UpdateInstallError,
+        [Description("Local Radio NG could not be restarted after the update.")] UpdateRestartError,
         [Description("The audio diagnostics mode was opened.")] DiagnosticsStarted,
         [Description("The audio diagnostics mode was blocked by its startup requirements.")] DiagnosticsBlocked,
         [Description("Some entries could not be written while the log was busy or unavailable.")] LogEntriesSkipped
@@ -255,7 +259,7 @@ namespace ETS2_Local_Radio_server
         private static readonly Encoding Utf8 = new UTF8Encoding(false);
         private static readonly object BufferGate = new object(), WriteGate = new object();
         private static readonly Queue<string> Buffer = new Queue<string>();
-        private static readonly string DirectoryPath = Path.Combine(NgData.ApplicationDirectory, "logs");
+        private static string DirectoryPath = Path.Combine(NgData.ApplicationDirectory, "logs");
         private static readonly Regex DatedLog = new Regex(@"^LocalRadioNG-\d{8}-\d{9}\.log$", RegexOptions.CultureInvariant);
         private static string logPath;
         internal static string ReportPath => logPath??DirectoryPath;
@@ -267,12 +271,18 @@ namespace ETS2_Local_Radio_server
         private static bool scheduled;
         private static int skipped;
 
+        // The temporary runner shares the installed app's log and file lock.
+        internal static void SetUpdateInstallationDirectory(string installationDirectory)
+        {
+            DirectoryPath = Path.Combine(installationDirectory, "logs");
+        }
+
         private static Mutex CreateFileGate()
         {
             // Separate installations own separate files. The import helper and UI share the same lock.
             using (var hash = SHA256.Create())
                 return new Mutex(false, "LocalRadioNgLog_" + BitConverter.ToString(hash.ComputeHash(
-                    Utf8.GetBytes(Path.Combine(NgData.ApplicationDirectory, LegacyFileName).ToUpperInvariant()))).Replace("-", ""));
+                    Utf8.GetBytes(Path.Combine(Path.GetDirectoryName(DirectoryPath), LegacyFileName).ToUpperInvariant()))).Replace("-", ""));
         }
 
         internal static void Record(LogEvent entry, LogLevel level = LogLevel.Info, int? status = null,

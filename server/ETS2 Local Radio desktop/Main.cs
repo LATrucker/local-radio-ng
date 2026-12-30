@@ -885,7 +885,7 @@ namespace ETS2_Local_Radio_server
                 if (!manual && release.Version.Equals(lastOfferedUpdate)) return;
 
                 lastOfferedUpdate = release.Version;
-                bool started = NgUpdater.OfferUpdate(this, release, RadioText, token);
+                bool started = await NgUpdater.OfferUpdateAsync(this, release, RadioText, token);
                 if (started) Log.Record(LogEvent.UpdateStarted);
                 if (started && !radioStartupClosing)
                     Close();

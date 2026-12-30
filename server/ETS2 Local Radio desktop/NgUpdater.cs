@@ -24,6 +24,8 @@ namespace ETS2_Local_Radio_server
 
         private const string AppName = "Local Radio NG";
         private const string UpdateDirectoryPrefix = "LocalRadioNG-Update-";
+        private const string RunnerReadyFile = "runner.ready";
+        private const string RunnerJsonLibrary = "Newtonsoft.Json.dll";
         private static string UpdateParent => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -235,7 +237,7 @@ namespace ETS2_Local_Radio_server
             return notes.Replace("\n", Environment.NewLine);
         }
 
-        internal static bool OfferUpdate(IWin32Window owner, Release release,
+        internal static async Task<bool> OfferUpdateAsync(IWin32Window owner, Release release,
             Func<string, string, string> translate, CancellationToken cancellationToken)
         {
             using (var dialog = CreateUpdateDialog(release, translate))
@@ -252,13 +254,7 @@ namespace ETS2_Local_Radio_server
                 if (!DownloadWithDialog(owner, release, payload, translate, cancellationToken)) return false;
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // A separate copy of the runner can wait for the desktop process
-                // to release its files and restart the app as the original user.
-                string runner = Path.Combine(directory, "LocalRadioNG.UpdateRunner.exe");
-                File.Copy(Application.ExecutablePath, runner);
-                string config = Application.ExecutablePath + ".config";
-                if (File.Exists(config)) File.Copy(config, runner + ".config");
-                var start = new ProcessStartInfo(runner, "--apply-update")
+                var start = new ProcessStartInfo(PrepareUpdateRunner(directory), "--apply-update")
                 {
                     WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true
                 };
@@ -270,8 +266,23 @@ namespace ETS2_Local_Radio_server
                 start.EnvironmentVariables["LRNG_UPDATE_LANGUAGE"] = Settings.Language ?? "";
                 start.EnvironmentVariables["LRNG_UPDATE_TAG"] = release.Tag;
                 using (var worker = Process.Start(start))
-                    started = worker != null;
-                return started;
+                {
+                    if (worker == null) throw new IOException("The update runner did not start.");
+                    try
+                    {
+                        await WaitForUpdateRunnerAsync(worker, directory, cancellationToken);
+                        started = true;
+                    }
+                    finally
+                    {
+                        if (!started && !worker.HasExited)
+                        {
+                            try { worker.Kill(); worker.WaitForExit(2000); }
+                            catch (InvalidOperationException) { }
+                        }
+                    }
+                }
+                return true;
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -284,6 +295,34 @@ namespace ETS2_Local_Radio_server
             {
                 if (!started) DeleteUpdateDirectory(directory);
             }
+        }
+
+        internal static string PrepareUpdateRunner(string directory)
+        {
+            // The updater runs outside the install directory so it can replace the app and its libraries.
+            // OverlayLanguages needs Newtonsoft.Json before the progress window can be created.
+            string executable = typeof(NgUpdater).Assembly.Location;
+            string runner = Path.Combine(directory, "LocalRadioNG.UpdateRunner.exe");
+            File.Copy(executable, runner);
+            string config = executable + ".config";
+            if (File.Exists(config)) File.Copy(config, runner + ".config");
+            File.Copy(typeof(JObject).Assembly.Location, Path.Combine(directory, RunnerJsonLibrary));
+            return runner;
+        }
+
+        internal static async Task WaitForUpdateRunnerAsync(Process worker, string directory, CancellationToken token)
+        {
+            string readyFile = Path.Combine(directory, RunnerReadyFile);
+            var elapsed = Stopwatch.StartNew();
+            while (elapsed.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                token.ThrowIfCancellationRequested();
+                if (worker.HasExited)
+                    throw new IOException("The update runner exited during startup with code " + worker.ExitCode + ".");
+                if (File.Exists(readyFile)) return;
+                await Task.Delay(50, token);
+            }
+            throw new IOException("The update runner did not report that it was ready.");
         }
 
         internal static int ApplyDownloadedUpdate()
@@ -302,14 +341,37 @@ namespace ETS2_Local_Radio_server
             string language = Environment.GetEnvironmentVariable("LRNG_UPDATE_LANGUAGE") ?? "en-GB";
             string Translate(string key, string fallback) => OverlayLanguages.Get(language, "radio-" + key, fallback);
             string tag = Environment.GetEnvironmentVariable("LRNG_UPDATE_TAG");
-            string version = TryParseTag(tag, out Version targetVersion) ? FormatDisplayVersion(targetVersion) : "";
+            if (!TryParseTag(tag, out Version targetVersion)) return 1;
+            bool portable = Environment.GetEnvironmentVariable("LRNG_UPDATE_KIND") == "portable";
+            string payload = Path.Combine(staging, portable ? "release.zip" : "release.exe");
+            string installDirectory = Environment.GetEnvironmentVariable("LRNG_INSTALL_DIR");
+            if (String.IsNullOrWhiteSpace(installDirectory)) return 1;
+            string directory = Path.GetFullPath(installDirectory);
+            string executable = Path.Combine(directory, "LocalRadioNG.exe");
+            if (!File.Exists(executable) || !File.Exists(payload) ||
+                portable != File.Exists(Path.Combine(directory, "LocalRadioNG.portable")) ||
+                !Int32.TryParse(Environment.GetEnvironmentVariable("LRNG_PARENT_PID"), out int pid) || pid <= 0)
+                return 1;
+
+            Log.SetUpdateInstallationDirectory(directory);
+            string version = FormatDisplayVersion(targetVersion);
             int result = 1;
             using (var dialog = new UpdateProgressDialog(version, Translate, canCancel: false))
             {
-                dialog.SetPhase(Translate("updateWaitingForExit", "Waiting for Local Radio NG to close"));
+                // Acknowledge startup only once the dependencies, target and update window are ready.
+                File.WriteAllText(Path.Combine(staging, RunnerReadyFile), "");
+                if (!WaitForParent(pid))
+                {
+                    Log.Record(LogEvent.UpdateShutdownTimeout, LogLevel.Error);
+                    Log.Flush();
+                    MessageBox.Show(Translate("updateInstallFailed", "Local Radio NG could not apply the update."),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    CleanUpdateRunner(staging, payload);
+                    return 1;
+                }
                 dialog.Shown += async (sender, args) =>
                 {
-                    try { result = await ApplyDownloadedUpdateAsync(staging, dialog, Translate); }
+                    try { result = await ApplyDownloadedUpdateAsync(staging, payload, executable, version, portable, dialog, Translate); }
                     finally { dialog.Complete(); }
                 };
                 dialog.ShowDialog();
@@ -317,24 +379,14 @@ namespace ETS2_Local_Radio_server
             return result;
         }
 
-        private static async Task<int> ApplyDownloadedUpdateAsync(string staging, UpdateProgressDialog dialog,
+        private static async Task<int> ApplyDownloadedUpdateAsync(string staging, string payload, string executable,
+            string version, bool portable, UpdateProgressDialog dialog,
             Func<string, string, string> translate)
         {
-            bool portable = Environment.GetEnvironmentVariable("LRNG_UPDATE_KIND") == "portable";
-            string payload = Path.Combine(staging, portable ? "release.zip" : "release.exe");
-            string executable = null;
-            bool parentClosed = false;
+            string directory = Path.GetDirectoryName(executable);
             int result = 1;
             try
             {
-                string directory = Path.GetFullPath(Environment.GetEnvironmentVariable("LRNG_INSTALL_DIR"));
-                executable = Path.Combine(directory, "LocalRadioNG.exe");
-                if (!File.Exists(executable) || portable != File.Exists(Path.Combine(directory, "LocalRadioNG.portable")))
-                    throw new InvalidDataException("Invalid update target.");
-                int pid = Int32.Parse(Environment.GetEnvironmentVariable("LRNG_PARENT_PID"));
-                parentClosed = await Task.Run(() => WaitForParent(pid));
-                if (!parentClosed) throw new IOException("The application is still running.");
-
                 // Hold the verified bytes open without write or delete sharing
                 // until they have been consumed by the installer or ZIP reader.
                 using (var input = File.Open(payload, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -357,27 +409,26 @@ namespace ETS2_Local_Radio_server
                     }
                     else
                     {
-                        dialog.SetPhase(translate("updateRunningSetup", "Installing the update"),
-                            translate("updateRunningSetupDetail", "Windows Setup is updating the program files in the background."));
+                        dialog.SetPhase(translate("updateRunningSetup", "Installing the update"));
                         await Task.Run(() => RunInstaller(payload, directory, staging));
                     }
                 }
+                if (FileVersionInfo.GetVersionInfo(executable).ProductVersion != version)
+                    throw new InvalidDataException("The installed program does not match the downloaded update version.");
+                Log.Record(LogEvent.UpdateInstalled);
                 result = 0;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Error(LogEvent.UpdateInstallError, ex);
                 MessageBox.Show(dialog, translate("updateInstallFailed", "Local Radio NG could not apply the update."),
                     AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
-                TryRemoveDownload(payload);
-                TryRemoveDownload(Application.ExecutablePath + ".config");
-                // Windows keeps the runner executable locked until process exit.
-                const int deleteOnReboot = 4;
-                MoveFileEx(Application.ExecutablePath, null, deleteOnReboot);
-                MoveFileEx(staging, null, deleteOnReboot);
-                if (parentClosed && executable != null && File.Exists(executable))
+                Log.Flush();
+                CleanUpdateRunner(staging, payload);
+                if (File.Exists(executable))
                 {
                     try
                     {
@@ -388,9 +439,11 @@ namespace ETS2_Local_Radio_server
                             { WorkingDirectory = Path.GetDirectoryName(executable), UseShellExecute = true })) { }
                         });
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
                         result = 1;
+                        Log.Error(LogEvent.UpdateRestartError, ex);
+                        Log.Flush();
                         MessageBox.Show(dialog, translate("updateRestartFailed",
                             "Local Radio NG could not restart. Please open it again."),
                             AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -398,6 +451,18 @@ namespace ETS2_Local_Radio_server
                 }
             }
             return result;
+        }
+
+        private static void CleanUpdateRunner(string staging, string payload)
+        {
+            TryRemoveDownload(payload);
+            TryRemoveDownload(Path.Combine(staging, RunnerReadyFile));
+            TryRemoveDownload(Application.ExecutablePath + ".config");
+            // Windows can keep both the runner and its managed dependency locked until exit.
+            const int deleteOnReboot = 4;
+            MoveFileEx(Path.Combine(staging, RunnerJsonLibrary), null, deleteOnReboot);
+            MoveFileEx(Application.ExecutablePath, null, deleteOnReboot);
+            MoveFileEx(staging, null, deleteOnReboot);
         }
 
         private static bool WaitForParent(int pid)
@@ -412,7 +477,7 @@ namespace ETS2_Local_Radio_server
         private static void RunInstaller(string payload, string directory, string staging)
         {
             // NSIS requires an unquoted /D= value as the final argument.
-            var start = new ProcessStartInfo(payload, "/S /NGUPDATE /D=" + directory)
+            var start = new ProcessStartInfo(payload, "/NGUPDATE /D=" + directory)
             { WorkingDirectory = staging, UseShellExecute = true };
             using (var installer = Process.Start(start))
             {
