@@ -212,12 +212,14 @@ namespace ETS2_Local_Radio_server
         internal void StationChanged(OverlayOptions options,bool changed,bool ready)
         {if(options.Mode=="permanent" && Suppressed && options.ShowOnStationChange && changed && ready)Temporary=true;}
         internal void EndTemporary(){Temporary=false;}
-        internal bool Allowed(OverlayOptions options,bool ready){return options.Mode!="off" && (!Suppressed || Temporary) && ready;}
+        internal bool Allowed(OverlayOptions options,bool ready)
+        {return options.Mode!="off" && (options.Mode!="permanent" || !Suppressed || Temporary) && ready;}
         internal bool Toggle(OverlayOptions options,bool currentlyVisible)
         {
             if(options.Mode=="off")return false;
-            Suppressed=currentlyVisible;Temporary=false;
-            return !Suppressed;
+            // In timed mode, hide only the current card. The next tune still opens a new one.
+            Suppressed=options.Mode=="permanent" && currentlyVisible;Temporary=false;
+            return !currentlyVisible;
         }
         internal bool Timed(OverlayOptions options){return options.Mode=="change" || Temporary;}
     }

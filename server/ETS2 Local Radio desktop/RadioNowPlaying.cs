@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -8,6 +9,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
+using System.Xml.Linq;
 using Newtonsoft.Json;
 
 namespace ETS2_Local_Radio_server
@@ -40,6 +43,7 @@ namespace ETS2_Local_Radio_server
         }));
         private static readonly Regex StreamTitle = new Regex(@"(?:^|;)\s*StreamTitle\s*=\s*(?<quote>['""])(?<title>.*?)\k<quote>\s*(?=;|\x00|$)",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        private static readonly Regex TritonMount = new Regex(@"\A[A-Za-z0-9_-]{1,80}\z", RegexOptions.CultureInvariant);
 
         private sealed class CacheEntry
         {
@@ -150,7 +154,9 @@ namespace ETS2_Local_Radio_server
             {
                 using (var deadline = new CancellationTokenSource(Timeout))
                 {
-                    string title = await FetchAsync(stream, deadline.Token).ConfigureAwait(false);
+                    string mount = StreamTheWorldMount(stream);
+                    string title = mount == null ? null : await FetchTritonTitleAsync(mount, deadline.Token).ConfigureAwait(false);
+                    if (title == null) title = await FetchAsync(stream, deadline.Token).ConfigureAwait(false);
                     receivedTitle = title != null;
                     Log.Record(title == null ? LogEvent.TitleUnavailable : LogEvent.TitleAvailable, detail:StreamDiagnostic.ForUrl(stream.AbsoluteUri));
                     return title;
@@ -171,6 +177,90 @@ namespace ETS2_Local_Radio_server
                 lock (Cache) entry.Expires = DateTime.UtcNow +
                     (channelFailed ? TimeSpan.FromMinutes(1) : receivedTitle ? CacheDuration : UnavailableCacheDuration);
                 Connections.Release();
+            }
+        }
+
+        internal static string StreamTheWorldMount(Uri stream)
+        {
+            // Some catalogues wrap the provider's redirect URL in a relay's u parameter.
+            if (stream.AbsolutePath.Equals("/index.php", StringComparison.OrdinalIgnoreCase))
+            {
+                var target = System.Web.HttpUtility.ParseQueryString(stream.Query)["u"];
+                if (!Uri.TryCreate(target, UriKind.Absolute, out stream)) return null;
+            }
+            if (!CanRequest(stream)) return null;
+
+            const string redirectPath = "/api/livestream-redirect/";
+            string mount;
+            if (stream.IdnHost.Equals("playerservices.streamtheworld.com", StringComparison.OrdinalIgnoreCase) &&
+                stream.AbsolutePath.StartsWith(redirectPath, StringComparison.OrdinalIgnoreCase))
+                mount = stream.AbsolutePath.Substring(redirectPath.Length);
+            else if (stream.IdnHost.EndsWith(".live.streamtheworld.com", StringComparison.OrdinalIgnoreCase))
+                mount = stream.AbsolutePath.Substring(1);
+            else return null;
+
+            // _SC is the streaming mount alias. The title feed uses the base mount name.
+            if (mount.EndsWith("_SC", StringComparison.OrdinalIgnoreCase)) mount = mount.Substring(0, mount.Length - 3);
+            return TritonMount.IsMatch(mount) ? mount.ToUpperInvariant() : null;
+        }
+
+        private static async Task<string> FetchTritonTitleAsync(string mount, CancellationToken token)
+        {
+            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                // Allow time for the normal ICY probe when the separate title feed is unavailable.
+                deadline.CancelAfter(TimeSpan.FromSeconds(2));
+                try
+                {
+                    var uri = new Uri("https://np.tritondigital.com/public/nowplaying?eventType=track&numberToFetch=1&mountName=" + mount);
+                    using (var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode) return null;
+                        string mime = response.Content.Headers.ContentType?.MediaType;
+                        if (mime != "text/xml" && mime != "application/xml") return null;
+                        using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using (deadline.Token.Register(input.Dispose))
+                            return ReadTritonTitle(input, mount, DateTimeOffset.UtcNow);
+                    }
+                }
+                catch (Exception ex) when (ex is HttpRequestException || ex is IOException ||
+                    ex is OperationCanceledException || ex is XmlException || ex is ObjectDisposedException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        internal static string ReadTritonTitle(Stream input, string mount, DateTimeOffset now)
+        {
+            using (var reader = XmlReader.Create(input, new XmlReaderSettings {
+                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 16 * 1024 }))
+            {
+                var root = XDocument.Load(reader).Root;
+                if (root?.Name != "nowplaying-info-list") return null;
+                var track = root.Elements("nowplaying-info").FirstOrDefault(item =>
+                    String.Equals((string)item.Attribute("mountName"), mount, StringComparison.OrdinalIgnoreCase) &&
+                    (string)item.Attribute("type") == "track");
+                if (track == null) return null;
+                string Field(string name) => (string)track.Elements("property").FirstOrDefault(value =>
+                    (string)value.Attribute("name") == name);
+
+                // The service can return an old track even while an unrelated programme is on air.
+                if (!Int64.TryParse(Field("cue_time_start"), NumberStyles.None, CultureInfo.InvariantCulture, out var start) || start == 0)
+                {
+                    if (!Int64.TryParse((string)track.Attribute("timestamp"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ||
+                        seconds == 0 || seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds()) return null;
+                    start = seconds * 1000;
+                }
+                if (!Int64.TryParse(Field("cue_time_duration"), NumberStyles.None, CultureInfo.InvariantCulture, out var duration) || duration == 0)
+                    duration = 5 * 60 * 1000;
+                long age = now.ToUnixTimeMilliseconds() - start;
+                if (age < 0 || age >= duration) return null;
+
+                string title = CleanTitle(Field("cue_title"));
+                string artist = CleanTitle(Field("track_artist_name"));
+                return title != null && artist != null && !title.Equals(artist, StringComparison.OrdinalIgnoreCase)
+                    ? CleanTitle(artist + " – " + title) : title;
             }
         }
 

@@ -46,7 +46,7 @@ function fixture(game="ats"){
         loadStreamNormally=(url,p)=>{radioState.audio.radioAudioSession.player=p;};
         radioState.telemetry.firstWorldEntered=true;
     `);
-    const tick=x=>env.refresh({TruckValues:{Positioning:{HeadPositionInWorldSpace:{X:x,Y:0,Z:0}}}});
+    const tick=(x,z=0)=>env.refresh({TruckValues:{Positioning:{HeadPositionInWorldSpace:{X:x,Y:0,Z:z}}}});
     const audio=run("radioState.audio");
     return {env,programme,blocked,timings,animations,tick,run,audio,liveWorldCheck};
 }
@@ -72,7 +72,7 @@ for (const game of ["ats", "ets2"]) {
     };
     tick(30);
     assert.ok(env.g_current_station);
-    assert.equal(overlay.getState().stationSelection,undefined,"Initial automatic tune must not show the overlay");
+    assert.equal(overlay.getState().stationSelection,undefined,"Initial automatic tuning does not count as a manual selection");
     const picked=env.stations.test.find(station=>station!==env.g_current_station &&
         (game!=="ats" || station.name==="HD-HD2"));
     assert.ok(picked);
@@ -97,7 +97,79 @@ for (const game of ["ats", "ets2"]) {
     const other=env.stations.test.find(station=>station!==env.g_current_station);
     env.setRadioStation(other.url,"test",0,other,{manualSelection:true});
     assert.equal(overlay.getState().stationSelection,2);
-    console.log(`OK ${game.toUpperCase()} manual overlay tune revisions, stream failure, retry and signal recovery`);
+    overlay.tick();
+    assert.equal(reply(200).stationSelection,2);
+
+    const worlds=[
+        ["christmas",game==="ats"?-159808:-159999,game==="ats"?124170:123949],
+        ["halloween",game==="ats"?-137800:-138442,game==="ats"?98283.6:97740.6],
+        ["future-event",5000,3500]
+    ];
+    env.cities=env.cities.concat(worlds.map(([area,x,z])=>({gameName:area,country:area,x,y:0,z})));
+    for (const [area] of worlds) {
+        env.country_properties[area]={};
+        env.stations[area]=[{name:area,band:"FM",frequency:94.9,url:`https://radio.invalid/${area}`}];
+    }
+    let revision=env.getOverlayWorldRevision();
+    for (const [area,x,z] of worlds) {
+        tick(x,z);
+        assert.equal(env.g_current_station,env.stations[area][0]);
+        assert.ok(overlay.getState().worldEpoch.endsWith(`:${++revision}`),`${area}: a portal updates the epoch`);
+        assert.equal(overlay.getState().stationSelection,undefined,"Portal entry has its own signal");
+        tick(x+10,z);
+        assert.equal(env.getOverlayWorldRevision(),revision,"Driving within a world does not update the epoch");
+    }
+    tick(30);
+    assert.ok(overlay.getState().worldEpoch.endsWith(`:${++revision}`),"Returning to the main map updates the epoch");
+    assert.equal(overlay.getState().stationSelection,undefined);
+
+    if(game==="ats") {
+        env.setRadioStation(env.stations.test[1].url,"test",0,env.stations.test[1]);
+        assert.equal(env.switchAmFmStation(),true);
+        assert.equal(overlay.getState().bandLabel,"AM");
+        assert.equal(overlay.getState().stationSelection,3);
+        tick(160);
+        assert.equal(overlay.getState().stationSelection,undefined,"Automatic signal loss is not a manual tune");
+        env.nextStation(1);
+        assert.equal(overlay.getState().stationId,"gap:FM");
+        assert.equal(overlay.getState().stationSelection,4,"The manually selected static band can show its card");
+        env.nextStation(1);
+        assert.equal(overlay.getState().stationId,"gap:AM");
+        assert.equal(overlay.getState().stationSelection,5);
+    }
+    console.log(`OK ${game.toUpperCase()} overlay tune revisions, stream failures, reception recovery and portal state`);
+}
+// Test a direct handoff to another area without crossing a reception gap first.
+for (const [game, band, noise, handoffPosition] of [
+    ["ets2", undefined, true, 90], ["ets2", undefined, false, 90],
+    ["ets2", "dab", true, 130], ["ats", "FM", false, 130], ["ats", "HD", true, 130]
+]) {
+    const scenario = `${game.toUpperCase()} ${band || "legacy"} (noise ${noise ? "on" : "off"})`;
+    for (const paused of [false, true]) {
+        const {env,programme,tick,audio}=fixture(game);
+        const old = {name:"First",band,frequency:93.1,url:"https://radio.invalid/first"};
+        if (band === "HD") old.hdSubchannel = 2;
+        const next = {name:"Next",band:game === "ats" ? "FM" : band,frequency:99.1,url:"https://radio.invalid/next"};
+        env.g_skinConfig.whitenoise = noise;
+        env.stations = {test:[old],next:[next]};
+        env.cities.push({gameName:"Next",country:"next",x:130,y:0,z:0});
+        env.country_properties.next = {};
+        tick(10);
+        assert.equal(env.g_current_station,old);
+        const session = audio.radioAudioSession;
+        if (paused) env.togglePlay();
+        else env.failRadioAudioSession(session,"timeout");
+        assert.equal(programme.paused,true);
+        assert.equal(session.phase,paused ? "paused" : "failed");
+        assert.equal(env.g_reception_user_paused,paused);
+        tick(10);
+        assert.equal(audio.radioAudioSession,session,`${scenario}: keep the current station while reception is unchanged`);
+        tick(handoffPosition);
+        assert.equal(env.g_current_station,paused ? old : next,`${scenario}: ${paused ? "keep an explicit pause" : "tune the next area after a stream failure"}`);
+        assert.equal(env.g_reception_user_paused,paused);
+        assert.equal(audio.radioAudioSession.phase,paused ? "paused" : "loading");
+    }
+    console.log(`OK ${scenario}: failed-stream handoff and explicit pause`);
 }
 {
     const {env,programme,timings,animations,tick,audio,blocked}=fixture();
@@ -255,6 +327,18 @@ for (const game of ["ats", "ets2"]) {
         assert.equal(position(),40);
         env.refresh(packet(102,false,52),"success",headers(game,"40,0"));
         assert.equal(position(),52,"Live telemetry supersedes the retained fix");
+        const revision=env.getOverlayWorldRevision();
+        env.refresh(packet(103,true,52),"success",headers(game,"52,0"));
+        env.refresh(packet(104,false,54),"success",headers(game,"54,0"));
+        assert.equal(env.getOverlayWorldRevision(),revision,"An ordinary pause does not reload the world");
+        const unloaded=packet(105,true,54);
+        unloaded.GameState={GameLoaded:false};
+        env.refresh(unloaded,"success",headers(game,"54,0"));
+        assert.equal(env.getOverlayWorldRevision(),revision,"The cached position cannot announce a world reload");
+        env.refresh(packet(106,false,54),"success",headers(game,"54,0"));
+        assert.equal(env.getOverlayWorldRevision(),revision+1,"A reported reload counts even at the same position");
+        env.refresh(packet(107,false,56),"success",headers(game,"56,0"));
+        assert.equal(env.getOverlayWorldRevision(),revision+1,"Further telemetry keeps the same world");
         env.refresh(menu,"success",headers("none","40,0"));
         assert.equal(env.g_radio_world_ready,false);
         assert.equal(position(),null);

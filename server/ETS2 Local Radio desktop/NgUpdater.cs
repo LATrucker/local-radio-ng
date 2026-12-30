@@ -19,7 +19,7 @@ namespace ETS2_Local_Radio_server
 {
     internal static class NgUpdater
     {
-        public const string CurrentVersion = "1.0.0";
+        public const string CurrentVersion = "1.1.0";
         internal static string DisplayVersion => FormatDisplayVersion(Version.Parse(CurrentVersion));
 
         private const string AppName = "Local Radio NG";

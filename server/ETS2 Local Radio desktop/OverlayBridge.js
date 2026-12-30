@@ -207,7 +207,7 @@
         clearFavouriteSuccessNotice();
     }
 
-    var worldObservation='', worldGeneration=0, bridgeSession=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    var bridgeSession=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     var acknowledgedStationSelection=0;
     function getState() {
         var game = text(root.g_game).toLowerCase();
@@ -221,23 +221,23 @@
         var key = text(session ? session.country : root.g_current_country), area = (root.country_properties || {})[key] || {};
         var frequencyMode = game === 'ats' && safeCall('isFrequencyMode') === true;
         var world = root.g_radio_world_ready === true;
-        var phase=game+'|'+world;
-        if(phase!==worldObservation){worldObservation=phase;worldGeneration++;}
+        var worldEpoch=bridgeSession+':'+(safeCall('getOverlayWorldRevision') || 0);
         var noSignal = !world || !station || (!separator && game === 'ats' && root.g_frequency_no_signal === true);
         var reception = station ? safeCall('getStoredStationReception', [key, station]) : null;
         if (!playback && reception && reception.available === false) noSignal = true;
-        var m = {game:game, worldReady:world, worldEpoch:bridgeSession+':'+worldGeneration, mode:frequencyMode ? 'frequency' : 'station', stationId:identity(station,key),
+        var m = {game:game, worldReady:world, worldEpoch:worldEpoch, mode:frequencyMode ? 'frequency' : 'station', stationId:identity(station,key),
             primaryName:'', englishName:'', frequency:'', bandLabel:'', hdNumber:0, formatPrimary:'', formatEnglish:'',
             locationPrimary:'', locationEnglish:'', callsign:'', countryPrimary:'', countryEnglish:'',
             signalLevel:null, signalKind:'', logo:'', sourceId:bridgeSession, playbackStartedAt:playback ? playback.startedAt : 0,
             engineClient:engine ? text(engine.client) : '', engineEpoch:engine ? text(engine.epoch) : '',
             status:!world ? 'hidden' : noSignal ? 'no-signal' : 'playing',
             statusText:/^de\b/i.test(text(root.g_language)) ? 'Kein Signal' : 'No signal'};
-        // Coverage gaps update the card but never count as a manual station selection.
+        // A gap carries a selection revision only when the driver changes its band.
         var gap = world && safeCall('receptionGapDisplay');
         if (gap) {
             m.status='no-signal'; m.statusText=gap.name; m.bandLabel=gap.band;
             m.stationId='gap:'+(gap.band||game); m.logo=gap.logo;
+            if(gap.stationSelection>acknowledgedStationSelection)m.stationSelection=gap.stationSelection;
             return m;
         }
         if (!station || (world && noSignal)) { m.stationId=''; return m; }

@@ -71,12 +71,12 @@ namespace ETS2_Local_Radio_server
         private static float surfaceDpi=1;
         private static Action<int,int> surfaceHandler;
         private static string optionsGame="";
-        private static string pendingInitialWorldGame;
+        private static string pendingWorldEntryGame;
         private static bool Ready(){return current!=null && current.worldReady && current.status!="hidden" && DateTime.UtcNow-received<TimeSpan.FromSeconds(4);}
 
         internal static void SimulatorChanged(string game)
         {
-            lock(Gate)pendingInitialWorldGame=Settings.IsOverlayGame(game)?game:null;
+            lock(Gate)pendingWorldEntryGame=Settings.IsOverlayGame(game)?game:null;
         }
 
         internal static void Toggle()
@@ -115,7 +115,7 @@ namespace ETS2_Local_Radio_server
         }
         internal static object ControlStatus()
         {
-            lock(Gate)return new {mode=options.Mode,temporary=visibility.Temporary,manuallyHidden=visibility.Suppressed,requestedVisible=visibleWanted,visible=presentedVisible,confirmed=commandAcknowledged,worldReady=Ready(),revision=commandSequence};
+            lock(Gate)return new {mode=options.Mode,temporary=visibility.Temporary,manuallyHidden=options.Mode=="permanent" && visibility.Suppressed,requestedVisible=visibleWanted,visible=presentedVisible,confirmed=commandAcknowledged,worldReady=Ready(),revision=commandSequence};
         }
         [DllImport("user32.dll")]private static extern uint GetDpiForWindow(IntPtr window);
         private static void RefreshSurfaceDpi()
@@ -359,9 +359,13 @@ namespace ETS2_Local_Radio_server
                 var previous=current;
                 bool ready=state.worldReady && state.status!="hidden" && (!String.IsNullOrEmpty(state.stationId) ||
                     options.Mode=="permanent" && state.status=="no-signal");
-                // Claim the first card once per simulator run, independent of player or audio session changes.
-                bool initialWorldCard=ready && state.game==pendingInitialWorldGame;
-                if(initialWorldCard)pendingInitialWorldGame=null;
+                // A new playback owner has its own world epoch and cannot by itself trigger a world entry.
+                if(state.worldReady && state.game==Main.currentGame && previous!=null && previous.game==state.game &&
+                    !String.IsNullOrEmpty(state.sourceId) && previous.sourceId==state.sourceId &&
+                    !String.IsNullOrEmpty(state.worldEpoch) && !String.IsNullOrEmpty(previous.worldEpoch) &&
+                    previous.worldEpoch!=state.worldEpoch)pendingWorldEntryGame=state.game;
+                bool worldEntry=ready && state.game==pendingWorldEntryGame;
+                if(worldEntry)pendingWorldEntryGame=null;
                 bool selected=visibility.TakeStationSelection(state.sourceId,state.stationSelection);
                 string nextEvent=state.game+"|"+state.worldEpoch+"|"+state.worldReady+"|"+state.mode+"|"+state.stationId+"|"+state.status+"|"+state.primaryName+"|"+state.frequency+"|"+state.hdNumber+"|"+options.Mode;
                 bool incomingNotice=!String.IsNullOrEmpty(state.noticeId) && state.noticeId!=lastNoticeId;
@@ -375,9 +379,9 @@ namespace ETS2_Local_Radio_server
 
                 // Signal, stream and metadata updates can refresh a visible card without arming its timer.
                 bool wasVisible=visibleWanted;
-                visibility.StationChanged(options,selected,ready);
+                visibility.StationChanged(options,selected || worldEntry,ready);
                 bool start=visibility.Allowed(options,ready) &&
-                    (selected || options.Mode=="change" && initialWorldCard || options.Mode=="permanent" && !wasVisible);
+                    (selected || worldEntry || options.Mode=="permanent" && !wasVisible);
                 if(start)
                 {
                     displayStarted=false;displayExpired=false;showUntil=DateTime.MinValue;
@@ -566,7 +570,7 @@ namespace ETS2_Local_Radio_server
                 previousSongTitle=preparedSongTitle;
                 imageSignature=FrameSignature(windowWidth,windowHeight);
                 bool known=!String.IsNullOrEmpty(snapshot.stationId) || snapshot.status=="no-signal";
-                needImage=imageSignature!=rejectedLayoutSignature && known && (!displayExpired && (!visibility.Suppressed || visibility.Temporary) && options.Mode!="off" || snapshot.status=="hidden" && options.Mode!="off") &&
+                needImage=imageSignature!=rejectedLayoutSignature && known && (!displayExpired && visibility.Allowed(options,true) || snapshot.status=="hidden" && options.Mode!="off") &&
                     (preparedPng==null || preparedSignature!=imageSignature);
                 if(needImage && layoutOptions.Shows(OverlayInformation.Logo) && !String.IsNullOrEmpty(snapshot.logo))
                 {

@@ -34,6 +34,8 @@ const radioState = {
         playerMoving: false,
         worldValidSamples: 0,
         worldLastTimestamp: null,
+        overlayWorldRevision: 0,
+        worldReloadPending: false,
         waitingForSources: false,
         serverGame: null,
         runtimeInitialised: false,
@@ -635,6 +637,7 @@ function radioTelemetryWorldActive(data) {
         state.IsGameLoaded !== false &&
         state.GameInMenu !== true &&
         gameStatus.connected !== false &&
+        gameStatus.loaded !== false &&
         data.Paused !== true &&
         data.paused !== true &&
         gameStatus.paused !== true;
@@ -854,6 +857,7 @@ function switchRadioGame(nextGame) {
     g_radio_world_ready = false;
     radioState.telemetry.worldValidSamples = 0;
     radioState.telemetry.worldLastTimestamp = null;
+    radioState.telemetry.worldReloadPending = false;
     radioState.telemetry.waitingForSources = true;
     radioState.telemetry.previousCities =
         typeof cities !== "undefined" ? cities : null;
@@ -973,7 +977,7 @@ function restoreRadioReceptionPosition(xhr) {
     if (radioState.telemetry.waitingForSources || !radioSourcesLoadedForGame()) return true;
     if (g_radio_world_ready && radioState.telemetry.lastTruckX === x && radioState.telemetry.lastTruckZ === z) return true;
     if (!g_radio_world_ready) markRadioWorldReady();
-    refreshRadioReception(x, z);
+    refreshRadioReception(x, z, false);
     return true;
 }
 
@@ -984,6 +988,7 @@ function clearEndedRadioWorld() {
     telemetry.worldValidSamples = 0;
     telemetry.worldLastTimestamp = null;
     telemetry.atsMapScale = null;
+    telemetry.worldReloadPending = false;
     if (!telemetry.firstWorldEntered && !g_radio_world_ready) return;
 
     telemetry.firstWorldEntered = false;
@@ -1014,6 +1019,13 @@ function refresh(data, status, xhr) {
     const truckX = finiteRadioNumber(position?.X);
     const truckY = finiteRadioNumber(position?.Y);
     const truckZ = finiteRadioNumber(position?.Z);
+    const gameState = data?.GameState || data?.gameState;
+    // Pausing keeps the last world fix usable. A reported unload needs a fresh live sample.
+    if (radioState.telemetry.firstWorldEntered &&
+        (data?.SdkActive === false || data?.sdkActive === false ||
+            gameState?.GameLoaded === false || gameState?.IsGameLoaded === false || data?.game?.loaded === false)) {
+        radioState.telemetry.worldReloadPending = true;
+    }
     if (simulator === "ats" || simulator === "ets2") {
         radioState.telemetry.serverGame = simulator;
         if (!radioTelemetryWorldActive(data) || !validRadioWorldPosition(truckX, truckY, truckZ)) {
@@ -1043,10 +1055,10 @@ function refresh(data, status, xhr) {
     if (g_game === "ats" && Number.isFinite(scale) && scale >= 1) {
         radioState.telemetry.atsMapScale = scale;
     }
-    refreshRadioReception(truckX, truckZ);
+    refreshRadioReception(truckX, truckZ, true);
 }
 
-function refreshRadioReception(truckX, truckZ) {
+function refreshRadioReception(truckX, truckZ, live) {
     var country_lowest_distance = "nothing";
     var city_lowest_distance = "nothing";
     var lowest_distance = 999999999999999999;
@@ -1057,6 +1069,10 @@ function refreshRadioReception(truckX, truckZ) {
         whitenoise: 0
     };
     updatePlayerMovement(truckX, truckZ);
+    if (live && radioState.telemetry.worldReloadPending) {
+        radioState.telemetry.overlayWorldRevision++;
+        radioState.telemetry.worldReloadPending = false;
+    }
     if (g_game !== "ets2") {
         buildStationReceptions(truckX, truckZ);
     }
@@ -1178,6 +1194,10 @@ function refreshRadioReception(truckX, truckZ) {
         isStationAllowed(current, g_current_country)
     );
     const inGap = !!radioState.audio.gap;
+    const session = radioState.audio.radioAudioSession;
+    // A failed stream pauses the audio element, but the receiver is still tuned to the station.
+    const streamFailed = !controlRemote && session?.phase === "failed" &&
+        session.url === g_current_url && session.country === g_current_country;
     var preferred = inGap || g_reception_user_paused ? null : preferredReceptionChoice(current, currentPlayable);
 
     var legacyChoice =
@@ -1205,10 +1225,11 @@ function refreshRadioReception(truckX, truckZ) {
         setRadioStation(preferred.url, preferred.country, preferred.volume, preferred.station);
     } else if (
         legacyHandoff &&
+        !g_reception_user_paused &&
         (!hasFavouritePriorities() || comparePreferredRank(preferredFavouriteRank(current,g_current_country),
             preferredFavouriteRank(legacyChoice.station,legacyChoice.country))>=0) &&
         !radioState.audio.stationSwitching &&
-        (!handoffPlayer || !handoffPlayer.paused)
+        (!handoffPlayer || !handoffPlayer.paused || streamFailed)
     ) {
         radioState.telemetry.lastNearestCountry = legacyChoice.country;
         setRadioStation(
@@ -1274,7 +1295,7 @@ function refreshRadioReception(truckX, truckZ) {
             var oldPlayer = document.getElementById("player");
             if (
                 !current || isRadioSeparator(current) || radioState.audio.stationSwitching ||
-                !oldPlayer ||
+                !oldPlayer || streamFailed ||
                 !oldPlayer.paused ||
                 radioState.audio.resumeRadioAfterWorldReload ||
                 radioState.audio.receptionResumeRequested
@@ -3191,6 +3212,11 @@ function getOverlayStationSelection(station, country) {
         selection.country === country ? selection.revision : 0;
 }
 
+// Let the bridge report world changes with the station selected at the new location.
+function getOverlayWorldRevision() {
+    return radioState.telemetry.overlayWorldRevision;
+}
+
 // The player builds a station snapshot so the overlay can show its logo, location and signal.
 function getRadioOverlayMetadata() {
     const gap = receptionGapDisplay();
@@ -3328,6 +3354,7 @@ function publishRadioOverlayMetadata(force) {
         return;
     }
     var metadata = getRadioOverlayMetadata();
+    metadata.worldRevision = getOverlayWorldRevision();
     var signature = JSON.stringify(metadata);
     if (!force && signature === radioState.overlay.lastOverlaySignature) {
         return;
@@ -4312,7 +4339,7 @@ function receptionGapDisplay() {
         (/^de\b/i.test(g_language) ? "Kein Sender empfangbar" :
             g_translation?.playback?.["no-reception"] || "No station in range");
     return {name:message, band:g_game==="ats"?gap.band:"", logo:"/lib/img/no-reception.svg",
-        paused:g_reception_user_paused};
+        paused:g_reception_user_paused, stationSelection:gap.stationSelection};
 }
 
 function showReceptionGap() {
@@ -4963,6 +4990,7 @@ function nextStation(amount) {
         if (gap) {
             if (g_game === "ats" && Math.abs(step)%2) {
                 gap.band = gap.band==="FM" ? "AM" : "FM";
+                gap.stationSelection = ++radioState.overlay.manualStationRevision;
                 stopGapAudio(0);
                 reportReceiverEvent("gap-band",gap.band==="AM"?2:1);
             }
@@ -5117,8 +5145,11 @@ function updatePlayerMovement(x, z) {
             x - radioState.telemetry.lastTruckX,
             z - radioState.telemetry.lastTruckZ
         );
-        radioState.telemetry.playerMoving = step >= 1 && step < 2500;
-        if (step >= 2500) {
+        const relocated = step >= 2500;
+        radioState.telemetry.playerMoving = step >= 1 && !relocated;
+        if (relocated) {
+            // Portals and fast travel can move the truck without an SDK unload event.
+            radioState.telemetry.worldReloadPending = true;
             stopFmFades(false);
             stopAmFades(false);
             stopHdDropouts();
@@ -5730,7 +5761,7 @@ function attachRadioAudioSession(session, player) {
         });
         handoffStartedStream(session, player);
         if (radioNowPlaying) radioNowPlaying.start(session.url, player, session.station?.name,
-            !!session.hls, session.openingMetadata);
+            !!session.hls, session.hlsMetadata);
         publishRadioOverlayMetadata(true);
     }
     function waiting(event) {
@@ -6305,9 +6336,7 @@ function loadStreamNormally(url, player) {
             hls = new Hls();
             session.hls = hls;
             radioState.audio.hls = hls;
-            if (Hls.Events.FRAG_PARSING_METADATA) {
-                window.LocalRadioNowPlaying?.captureOpeningHlsMetadata(hls, Hls.Events.FRAG_PARSING_METADATA, session);
-            }
+            session.hlsMetadata = window.LocalRadioNowPlaying?.captureHlsMetadata?.(hls, Hls.Events);
             hls.on(Hls.Events.MEDIA_ATTACHED, function () {
                 if (
                     !isCurrentRadioAudioSession(session, player) ||

@@ -232,28 +232,41 @@ namespace ETS2_Local_Radio_server
             }
         }
 
-        // The map sees only tunable station keys for the current playback lease.
-        private IEnumerable<string> MapStationKeys(string game, DateTime now)
+        // The map sees only station keys from the current local playback lease.
+        private bool HasMapPlayback(string game, DateTime now)
         {
             ExpireBrowser(now);
-            if (owner.Length == 0 || owner != desired || now >= until ||
-                (string)state["game"] != game || (bool?)state["worldReady"] != true || (bool?)state["remote"] == true)
-                return Enumerable.Empty<string>();
+            return owner.Length > 0 && owner == desired && now < until &&
+                (string)state["game"] == game && (bool?)state["worldReady"] == true && (bool?)state["remote"] != true;
+        }
+
+        private IEnumerable<string> MapStationKeys()
+        {
             return (state["rows"] as JArray ?? new JArray()).OfType<JObject>()
                 .Where(row => row["key"]?.Type == JTokenType.String && (bool?)row["separator"] != true)
                 .Select(row => (string)row["key"]);
         }
 
-        internal string[] TunableStationsForMap(string game, DateTime now)
+        internal JObject MapPlayback(string game, DateTime now)
         {
-            lock (gate) return MapStationKeys(game, now).ToArray();
+            lock (gate)
+            {
+                var connected = HasMapPlayback(game, now);
+                var current = connected && (string)state["status"] == "playing" ? state["current"] as JObject : null;
+                var currentKey = current?["key"]?.Type == JTokenType.String && (bool?)current["separator"] != true
+                    ? (string)current["key"] : null;
+                return new JObject {
+                    ["keys"] = connected ? new JArray(MapStationKeys()) : new JArray(),
+                    ["currentKey"] = currentKey
+                };
+            }
         }
 
         internal int TuneFromMap(string game, string key, DateTime now)
         {
             lock (gate)
             {
-                if (!MapStationKeys(game, now).Contains(key, StringComparer.Ordinal)) return 409;
+                if (!HasMapPlayback(game, now) || !MapStationKeys().Contains(key, StringComparer.Ordinal)) return 409;
                 return Command(new JObject { ["action"] = "choose", ["game"] = game, ["key"] = key }) ? 202 : 503;
             }
         }
@@ -588,7 +601,7 @@ namespace ETS2_Local_Radio_server
 
             if (!write)
             {
-                Json(context, 200, new JObject { ["keys"] = new JArray(Session.TunableStationsForMap(game, DateTime.UtcNow)) });
+                Json(context, 200, Session.MapPlayback(game, DateTime.UtcNow));
                 return;
             }
 

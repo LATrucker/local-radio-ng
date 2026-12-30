@@ -37,6 +37,7 @@ internal static class OverlaySongTitleTests
         CheckBlockWidth();
         CheckTimeline();
         CheckIncompleteIcyMetadata();
+        CheckTritonNowPlaying();
         CheckOggMetadata();
         if (args.Length != 0) CheckIcy(args[0]);
         if (args.Length > 1) RecordPreview(args[1]);
@@ -104,11 +105,12 @@ internal static class OverlaySongTitleTests
                 Design.GetField("optionsGame",Flags).SetValue(null,game);
                 Call(Design,"SimulatorChanged",null,game);
 
-                void Publish(string station,bool worldReady=true,string source="embedded",long playback=0,long selection=0)
+                void Publish(string station,bool worldReady=true,string source="embedded",long playback=0,long selection=0,string world="0")
                 {
                     var state=Sample("");
                     Set(state,"game",game);Set(state,"mode","station");Set(state,"stationId",station);
                     Set(state,"worldReady",worldReady);Set(state,"sourceId",source+game);
+                    Set(state,"worldEpoch",source+":"+world);
                     Set(state,"playbackStartedAt",playback);Set(state,"stationSelection",selection);
                     if(station=="" || station.StartsWith("gap:",StringComparison.Ordinal))Set(state,"status","no-signal");
                     Call(Design,"Accept",null,state);
@@ -128,14 +130,45 @@ internal static class OverlaySongTitleTests
                 Publish("first station",playback:1);
                 Check(expires.Equals(deadline.GetValue(null)),game+": keep the deadline through signal loss and recovery");
 
-                deadline.SetValue(null,DateTime.UtcNow.AddSeconds(-1));
-                Call(Design,"CheckExpiry",null,new object[]{null});
+                void Expire()
+                {
+                    Design.GetField("displayStarted",Flags).SetValue(null,true);
+                    deadline.SetValue(null,DateTime.UtcNow.AddSeconds(-1));
+                    Call(Design,"CheckExpiry",null,new object[]{null});
+                }
+
+                Expire();
                 Publish("first station",source:"browser",playback:2);
                 Check(!(bool)visible.GetValue(null),game+": switching player cannot reopen the expired overlay");
                 Publish("second station",source:"browser",playback:3,selection:1);
                 Check((bool)visible.GetValue(null),game+": a manual tune can still reopen the overlay");
 
+                Call(Design,"Toggle",null);
+                Check(!(bool)visible.GetValue(null),game+": manual toggle hides this timed card");
+                Publish("second station",source:"browser",playback:3,selection:1);
+                Check(!(bool)visible.GetValue(null),game+": replaying the old tune keeps the card hidden");
+                Publish(game=="ats"?"AM station":"third station",source:"browser",selection:2);
+                Check((bool)visible.GetValue(null),game+": the next manual tune shows even after a toggle");
+                if(game=="ats")
+                {
+                    Call(Design,"Toggle",null);
+                    Publish("gap:FM",source:"browser",selection:3);
+                    Check((bool)visible.GetValue(null),"ATS: a manual band change with no signal shows a card");
+                }
+
+                Expire();
                 Publish("",worldReady:false,source:"browser");
+                Publish("",source:"browser",world:"1");
+                Check(!(bool)visible.GetValue(null),game+": portal waits for a displayable card");
+                Publish("Event Radio",source:"browser",world:"1");
+                Check((bool)visible.GetValue(null),game+": the overlay shows on portal entry without a manual tune");
+                Expire();
+                Publish("Event Radio",source:"browser",world:"1");
+                Check(!(bool)visible.GetValue(null),game+": a portal does not rearm on a heartbeat in the same world");
+                Publish("Home Radio",source:"browser",world:"2");
+                Check((bool)visible.GetValue(null),game+": the overlay shows on returning through the portal");
+
+                Publish("",worldReady:false,source:"browser",world:"2");
                 Call(Design,"SimulatorChanged",null,"none");
                 Call(Design,"SimulatorChanged",null,game);
                 Publish(gap,source:"browser");
@@ -145,7 +178,7 @@ internal static class OverlaySongTitleTests
             runningGame.SetValue(null,"none");
             Call(Design,"SimulatorChanged",null,"none");
         }
-        Console.WriteLine("OK first world card, expiry, player changes and simulator restarts for ATS and ETS2");
+        Console.WriteLine("OK first world card, expiry, portal entry and exit, manual toggle, band changes and simulator restarts");
     }
 
     private static void CheckDragOrderAndLocalizedNames()
@@ -510,6 +543,41 @@ internal static class OverlaySongTitleTests
             read=(Task<string>)Call(TypeOf("RadioNowPlaying"),"ReadTitleAsync",null,stream,interval,CancellationToken.None);
             Check(read.GetAwaiter().GetResult()=="O'Connor & The Band – Live","Quoted ICY metadata preserves apostrophes and decodes HTML entities");
         }
+    }
+
+    private static void CheckTritonNowPlaying()
+    {
+        var reader = TypeOf("RadioNowPlaying");
+        string Mount(string address) => (string)Call(reader,"StreamTheWorldMount",null,new Uri(address));
+        const string redirect = "https://playerservices.streamtheworld.com/api/livestream-redirect/";
+        const string relay = "http://84.32.44.251/index.php?u=";
+        Check(Mount(redirect+"KBIEFMAAC_SC")=="KBIEFMAAC","Direct StreamTheWorld URL resolves to the title mount");
+        Check(Mount(relay+redirect+"KPURFMAAC_SC")=="KPURFMAAC","Relay uses the nested provider URL");
+        Check(Mount(relay+Uri.EscapeDataString(redirect+"KPURFMAAC_SC"))=="KPURFMAAC","Encoded relay destinations resolve identically");
+        Check(Mount("https://edge.live.streamtheworld.com/KBIEFMAAC_SC")=="KBIEFMAAC","A CDN URL identifies the same mount");
+        Check(Mount("https://playerservices.streamtheworld.com.example.invalid/api/livestream-redirect/KBIEFMAAC_SC")==null &&
+            Mount(redirect+"KBIEFMAAC_SC/extra")==null,"Reject unrelated hosts and invalid mount paths");
+
+        const string xml = @"<nowplaying-info-list>
+            <nowplaying-info mountName=""KBIEFMAAC"" timestamp=""1760000000"" type=""track"">
+                <property name=""cue_time_start"">1760000000450</property>
+                <property name=""cue_time_duration"">181000</property>
+                <property name=""cue_title""><![CDATA[Demo & Title]]></property>
+                <property name=""track_artist_name"">Zoë &amp; Band</property>
+            </nowplaying-info>
+        </nowplaying-info-list>";
+        var start = DateTimeOffset.FromUnixTimeMilliseconds(1760000000450);
+        string Read(string document, string mount, DateTimeOffset time)
+        {
+            using (var input=new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document)))
+                return (string)Call(reader,"ReadTritonTitle",null,input,mount,time);
+        }
+        Check(Read(xml,"KBIEFMAAC",start.AddSeconds(1))=="Zoë & Band – Demo & Title","Read the provider's track artist and title fields");
+        Check(Read(xml,"KBIEFMAAC",start.AddSeconds(181))==null,"An expired title falls back to ICY");
+        Check(Read(xml,"KBIEFMAAC",start.AddMilliseconds(-1))==null,"Do not announce a future track");
+        Check(Read(xml,"KPURFMAAC",start.AddSeconds(1))==null &&
+            Read("<nowplaying-info-list/>","KPURFMAAC",start)==null,"Ignore missing tracks and other mounts");
+        Console.WriteLine("OK StreamTheWorld relay and direct URLs, Triton XML, and track freshness");
     }
 
     private static void CheckOggMetadata()

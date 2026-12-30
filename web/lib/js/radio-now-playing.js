@@ -19,6 +19,33 @@
         return Array.from(title).slice(0, 300).join("");
     }
 
+    function songSpot(value) {
+        return /\bsong_spot\s*=\s*["']([^"']+)["']/i.exec(value)?.[1].trim().toUpperCase() || "";
+    }
+
+    function nonMusicSpot(spot) {
+        return spot && !/^[MF]$/.test(spot);
+    }
+
+    function formatSongTitle(title, artist) {
+        if (!title || isPlaceholder(title)) return "";
+        return artist && !isPlaceholder(artist) && title.toLowerCase() !== artist.toLowerCase()
+            ? artist + " – " + title : title;
+    }
+
+    // Revma packs quoted title, artist and automation fields into the EXTINF title.
+    // Ignore ordinary EXTINF labels and handle escaped quotes and commas within the fields.
+    function playlistSongTitle(value) {
+        if (typeof value !== "string") return undefined;
+        const fields = Object.create(null);
+        for (const [, name, data] of value.matchAll(/(?:^|,)\s*(title|artist|url)\s*=\s*"((?:[^"\\]|\\.)*)"\s*(?=,|$)/gi)) {
+            fields[name.toLowerCase()] = clean(data.replace(/\\(["\\])/g, "$1"));
+        }
+        if (fields.title === undefined) return undefined;
+        if (nonMusicSpot(songSpot(fields.url || ""))) return "";
+        return formatSongTitle(fields.title, fields.artist);
+    }
+
     function cueValue(cue) {
         // Hls.js supplies decoded ID3 frames in DataCue.value or a JSON WebVTT cue.
         if (cue.value && typeof cue.value === "object") return cue.value;
@@ -57,8 +84,8 @@
                 // Some encoders put the complete artist-title string in this content-group frame.
                 group.contentGroup = clean(frame.data);
             } else if (frame.key === "WXXX" || frame.key === "TXXX") {
-                const spot = /(?:^|\b)song_spot\s*=\s*["']([^"']+)["']/i.exec(clean(frame.data));
-                if (spot) group.spot = spot[1].toUpperCase();
+                const spot = songSpot(clean(frame.data));
+                if (spot) group.spot = spot;
             } else if (frame.key === "PRIV") {
                 group.structured = privateMetadata(frame) || group.structured;
             }
@@ -90,23 +117,23 @@
             latest = group;
         }
         if (!latest) return undefined;
-        if ((latest.spot && !["M", "F"].includes(latest.spot)) ||
+        if (nonMusicSpot(latest.spot) ||
             /^(?:ad|advertisement|commercial)$/i.test(clean(latest.structured?.type))) return "";
         const title = latest.title || clean(latest.structured?.title) || latest.contentGroup;
         if (!title || isPlaceholder(title) || (latest.station && stationLabel(title) === stationLabel(latest.station))) return "";
-        const artist = latest.artist || clean(latest.structured?.artist);
-        return artist && !isPlaceholder(artist) && title.toLowerCase() !== artist.toLowerCase() && title !== latest.contentGroup
-            ? artist + " – " + title : title;
+        const artist = title === latest.contentGroup ? "" : latest.artist || clean(latest.structured?.artist);
+        return formatSongTitle(title, artist);
     }
 
-    function watchMetadata(player, publish, openingFrames) {
+    function watchMetadata(player, publish, hlsMetadata) {
         const trackList = player.textTracks;
-        if (!trackList) return () => {};
         const tracks = new Set();
         function update() {
             // Some encoders make a cue very short. Keep the latest announced title until the next
             // metadata change, while ignoring any cues for segments still ahead of the playhead.
-            const value = titleAt(tracks, openingFrames || [], player.currentTime);
+            const position = player.currentTime;
+            const opening = hlsMetadata?.openingFragments?.find(fragment => position >= fragment.start && position < fragment.end);
+            const value = hlsMetadata?.playlistTitle ?? opening?.title ?? titleAt(tracks, hlsMetadata?.openingFrames || [], position);
             if (value !== undefined) publish(value);
         }
         function add(track) {
@@ -123,14 +150,16 @@
             if (tracks.delete(event.track)) event.track.removeEventListener("cuechange", update);
         }
         // Read cues at the playback position, so buffered HLS segments cannot advance the title early.
-        for (const track of Array.from(trackList)) add(track);
-        trackList.addEventListener("addtrack", added);
-        trackList.addEventListener("removetrack", removed);
+        for (const track of Array.from(trackList || [])) add(track);
+        trackList?.addEventListener("addtrack", added);
+        trackList?.addEventListener("removetrack", removed);
         player.addEventListener("timeupdate", update);
+        if (hlsMetadata) hlsMetadata.update = update;
         update();
         return () => {
-            trackList.removeEventListener("addtrack", added);
-            trackList.removeEventListener("removetrack", removed);
+            if (hlsMetadata) hlsMetadata.update = null;
+            trackList?.removeEventListener("addtrack", added);
+            trackList?.removeEventListener("removetrack", removed);
             player.removeEventListener("timeupdate", update);
             for (const track of tracks) track.removeEventListener("cuechange", update);
         };
@@ -174,16 +203,33 @@
         return frames;
     }
 
-    function captureOpeningHlsMetadata(hls, event, session) {
-        session.openingMetadata = [];
-        hls.on(event, (_event, data) => {
+    function captureHlsMetadata(hls, events) {
+        const metadata = { openingFrames: [], openingFragments: [], playlistTitle: undefined, update: null };
+        if (events.FRAG_BUFFERED) hls.on(events.FRAG_BUFFERED, (_event, {frag}) => {
+            // The media element can start playing before Hls.js emits its first FRAG_CHANGED.
+            if (!metadata.openingFragments || metadata.openingFragments.length >= 32 || !frag) return;
+            const title = playlistSongTitle(frag.title);
+            const start = frag.startPTS ?? frag.start;
+            const end = frag.endPTS ?? start + frag.duration;
+            if (title !== undefined && Number.isFinite(start) && end > start) {
+                metadata.openingFragments.push({ start, end, title });
+            }
+        });
+        if (events.FRAG_CHANGED) hls.on(events.FRAG_CHANGED, (_event, data) => {
+            // A live playlist also contains future segments. Publish the title of the fragment at the playhead.
+            metadata.openingFragments = null;
+            metadata.playlistTitle = playlistSongTitle(data.frag?.title);
+            metadata.update?.();
+        });
+        if (events.FRAG_PARSING_METADATA) hls.on(events.FRAG_PARSING_METADATA, (_event, data) => {
             // Chromium drops Hls.js text cues stamped exactly zero. Read that first event before
             // playback and leave all later cues to Hls.js and the player's clock.
             for (const sample of data.samples || []) {
-                if (sample.pts === 0 && !session.openingMetadata.length)
-                    session.openingMetadata.push(...readOpeningId3(sample.data));
+                if (sample.pts === 0 && !metadata.openingFrames.length)
+                    metadata.openingFrames.push(...readOpeningId3(sample.data));
             }
         });
+        return metadata;
     }
 
     function create(onTitle) {
@@ -199,7 +245,7 @@
             if (previous.title) onTitle("");
         }
 
-        function start(url, player, stationName, hls, openingMetadata) {
+        function start(url, player, stationName, hls, hlsMetadata) {
             let stream;
             try { stream = new URL(url || "", root.location.href); }
             catch { stop(); return; }
@@ -220,7 +266,7 @@
             }
 
             if (hls || /\.m3u8$/i.test(stream.pathname)) {
-                if (player) session.cleanup = watchMetadata(player, publish, openingMetadata);
+                if (player) session.cleanup = watchMetadata(player, publish, hlsMetadata);
                 return;
             }
             if (stream.origin === root.location.origin) return;
@@ -260,5 +306,5 @@
         return { start, stop };
     }
 
-    root.LocalRadioNowPlaying = { create, captureOpeningHlsMetadata };
+    root.LocalRadioNowPlaying = { create, captureHlsMetadata };
 })(window);
