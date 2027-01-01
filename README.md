@@ -23,7 +23,7 @@ But now, let’s move on to some of the changes and new features included:
 
 ## Main Features
 
-![Realistic conturs](https://i.imgur.com/VNnSLGr.png)
+![Realistic conturs](https://i.imgur.com/7dksOEc.png)
 
 - **Independent Stations (ATS only):** <br>
   Each station has its own tower coordinates, radius, format assignment, callsign, frequency and frequency band, as well as reception contour.
